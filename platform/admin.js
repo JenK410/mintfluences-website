@@ -49,6 +49,7 @@ function mountConsultations(){
     const row=document.createElement('p');row.textContent=new Date(slot.starts_at).toLocaleString()+' ';
     const b=document.createElement('button');b.textContent='Disable time';b.onclick=async()=>{try{await call({action:'disable',id:slot.id});await load()}catch(e){status.textContent=e.message}};row.append(b);list.append(row);
    }
+   for(const req of (data.afterHours||[])){ const row=document.createElement('p');row.textContent='After-hours · '+req.name+' · '+req.email+' · '+new Date(req.preferred_at).toLocaleString()+' ·  · '+req.status+' ';if(req.status==='Pending')for(const decision of ['Confirmed','Declined']){const b=document.createElement('button');b.textContent=decision==='Confirmed'?'Confirm':'Decline';b.onclick=async()=>{try{await call({action:'afterHoursStatus',id:req.id,status:decision});await load()}catch(e){status.textContent=e.message}};row.append(b)}list.append(row); }
    for(const req of data.requests){
     const row=document.createElement('p'),slot=data.slots.find(s=>s.id===req.slot_id);
     row.textContent=[req.name,req.email,req.status,slot?new Date(slot.starts_at).toLocaleString():''].join(' · ')+' ';
@@ -63,3 +64,4 @@ function mountConsultations(){
  form.onsubmit=async e=>{e.preventDefault();const f=new FormData(form);try{await call({action:'slot',start:new Date(f.get('start')).toISOString(),end:new Date(f.get('end')).toISOString()});form.reset();await load()}catch(err){status.textContent=err.message}};
  area.append(title,form,list);panel.append(area);load();
 }
+
