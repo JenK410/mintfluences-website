@@ -13,23 +13,7 @@ if(form){
    status.textContent='If this account exists, a password reset link will be emailed to you.';
   }catch(err){status.textContent=err.message}finally{reset.disabled=false}
  };
- const fragment=new URLSearchParams(location.hash.slice(1));
- if(['recovery','invite'].includes(fragment.get('type'))&&fragment.get('access_token')){
-  const recovery=fragment.get('access_token');history.replaceState(null,'',location.pathname);
-  form.hidden=true;const change=document.createElement('form');
-  change.innerHTML='<h2>Set a new password</h2><label>New password<input name="password" type="password" autocomplete="new-password" minlength="12" required></label><label>Confirm password<input name="confirm" type="password" autocomplete="new-password" minlength="12" required></label><button>Save password</button>';
-  form.after(change);
-  change.onsubmit=async e=>{
-   e.preventDefault();const b=change.querySelector('button');b.disabled=true;
-   try{
-    if(change.elements.password.value!==change.elements.confirm.value)throw Error('Passwords do not match.');
-    const c=await (await fetch('/api/config')).json();
-    const r=await fetch(c.supabaseUrl+'/auth/v1/user',{method:'PUT',headers:{apikey:c.supabaseAnonKey,Authorization:'Bearer '+recovery,'Content-Type':'application/json'},body:JSON.stringify({password:change.elements.password.value})});
-    if(!r.ok)throw Error('Reset link expired or password rejected. Request a new link.');
-    change.remove();form.hidden=false;status.textContent='Password updated. Sign in with your new password.';
-   }catch(err){let msg=change.querySelector('[role=status]');if(!msg){msg=document.createElement('p');msg.setAttribute('role','status');change.append(msg)}msg.textContent=err.message}finally{b.disabled=false}
-  };
- }
+
 }
 if(form)form.onsubmit=async e=>{e.preventDefault();status.textContent='Signing in…';try{const r=await fetch('/api/session',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.fromEntries(new FormData(form)))});const j=await r.json();if(!r.ok)throw Error(j.error);token=j.token;form.hidden=true;status.textContent='Signed in as owner.';await refresh()}catch(err){status.textContent=err.message||'Sign in failed.'}};
 async function api(data){const r=await fetch('/api/leads',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify(data)});const j=await r.json();if(!r.ok)throw Error(j.error);return j}
@@ -144,4 +128,5 @@ function mountPurchases(){
   order.onsubmit=async e=>{e.preventDefault();const b=order.querySelector('button');b.disabled=true;try{const d=Object.fromEntries(new FormData(order));const r=await call({...d,action:'consultationOrder',confirmed:true,total:Math.round(Number(d.amount)*100),requestKey:orderKey});status.textContent=r.emailSent?'Agreement and deposit link emailed.':'Email failed. Copy the private link.';const a=document.createElement('a');a.href=r.url;a.textContent='Private agreement and deposit link';area.append(a);orderKey=crypto.randomUUID();order.reset();await load()}catch(err){status.textContent=err.message}finally{b.disabled=false}};
   area.append(h,order,f,list);panel.append(area);load();
 }
+
 
