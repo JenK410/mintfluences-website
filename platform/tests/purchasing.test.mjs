@@ -4,9 +4,9 @@ import {features,estimate,reviewOnly} from '../features.js';
 import {agreement,version} from '../agreement.js';
 import {onRequestPost} from '../functions/api/purchases.js';
 test('master prices and deposits',()=>{
- const prices={single:39900,standard:79900,premium:119900,'booking-site':149900,'admin-site':199900,store:199900,'advanced-store':299900,commerce:449900,shopify:79900,'custom-shopify':149900,dropship:249900,'custom-drop':449900};
+ const prices={single:49900,standard:99900,professional:149900,premium:249900,luxury:349900,'booking-site':149900,'admin-site':399900,store:199900,'advanced-store':349900,commerce:499900,'bespoke-commerce':699900,app:499900,saas:749900};
  for(const [id,cents] of Object.entries(prices)){assert.equal(estimate([id]),cents);assert.equal(Math.ceil(cents/2),cents/2)}
- assert.equal(estimate(['single','page','copy']),54900);
+ assert.equal(estimate(['single','page','copy']),72400);
  assert.equal(new Set(features.map(f=>f[0])).size,features.length);
  assert.ok(reviewOnly.has('app'));
 });

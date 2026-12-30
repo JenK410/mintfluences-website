@@ -1,6 +1,6 @@
 import {packages,version,agreement,reply,uuid,token,db,base,email,mail,owner,origin,checkout} from '../_lib/purchases.js';
 import {allowed} from '../_lib/rate.js';
-import {features,estimate,reviewOnly,basePackages} from '../../features.js';
+import {features,estimate,reviewOnly,basePackages,carePlans} from '../../features.js';
 export async function onRequestPost({request,env:e}){
  if(!e.SUPABASE_URL||!e.SUPABASE_SERVICE_KEY||request.headers.get('Origin')!==new URL(request.url).origin)return reply({error:'Access denied.'},403);
  if(Number(request.headers.get('Content-Length')||0)>12000)return reply({error:'Request too large.'},413);
@@ -63,8 +63,34 @@ export async function onRequestPost({request,env:e}){
   }
   if(d.action==='list'){
    if(!await owner(request,e))return reply({error:'Owner access required.'},401);
-   const r=await fetch(b+'purchase_orders?select=id,business,email,title,kind,total_cents,status,project_id,created_at,access_token&order=created_at.desc&limit=200',{headers:h});
-   return r.ok?reply({orders:await r.json()}):reply({error:'Unable to load orders.'},503);
+   const r=await fetch(b+'purchase_orders?select=id,business,email,title,scope,kind,total_cents,status,project_id,created_at,intake,project_details,owner_notes,due_at&order=created_at.desc&limit=200',{headers:h});
+   const q=await fetch(b+'project_bookings?select=order_id,starts_at,ends_at',{headers:h});
+   return r.ok&&q.ok?reply({orders:await r.json(),bookings:await q.json()}):reply({error:'Unable to load orders.'},503);
+  }
+  if(d.action==='ownerSchedule'){
+   if(!await owner(request,e)||!uuid.test(d.id||''))return reply({error:'Owner access required.'},403);
+   const start=Date.parse(d.start),end=Date.parse(d.end),due=Date.parse(d.due||d.end);
+   if(!Number.isFinite(start)||!Number.isFinite(end)||!Number.isFinite(due)||end<=start||due<start||due>end)return reply({error:'Invalid project window or due date.'},400);
+   const r=await fetch(b+'rpc/owner_reserve_project',{method:'POST',headers:h,body:JSON.stringify({p_order:d.id,p_start:new Date(start).toISOString(),p_end:new Date(end).toISOString()})});
+   if(!r.ok||!(await r.json()))return reply({error:'Window unavailable, overlapping, or project not paid.'},409);
+   const saved=await fetch(b+'purchase_orders?id=eq.'+d.id,{method:'PATCH',headers:h,body:JSON.stringify({due_at:new Date(due).toISOString()})});
+   if(!saved.ok)return reply({error:'Window reserved but due date could not be saved. Retry.'},503);
+   const o=await get('id=eq.'+d.id);
+   const sent=await mail(e,o.email,'Mintfluences project schedule confirmed','Your project window is '+new Date(start).toLocaleString('en-US',{timeZone:'America/Chicago'})+' to '+new Date(end).toLocaleString('en-US',{timeZone:'America/Chicago'})+' Central.','schedule-'+d.id+'-'+start+'-'+end);
+   return reply({success:true,emailSent:sent});
+  }
+  if(d.action==='ownerDetails'){
+   if(!await owner(request,e)||!uuid.test(d.id||''))return reply({error:'Owner access required.'},403);
+   const details={};for(const k of ['requirements','aesthetics','deliverables'])details[k]=String(d[k]||'').slice(0,5000);
+   const r=await fetch(b+'purchase_orders?id=eq.'+d.id,{method:'PATCH',headers:h,body:JSON.stringify({project_details:details,owner_notes:String(d.notes||'').slice(0,10000)})});
+   return r.ok?reply({success:true}):reply({error:'Unable to save project details.'},503);
+  }
+  if(d.action==='clientPalette'){
+   if(!token.test(d.accessToken||'')||!Array.isArray(d.colors)||d.colors.length<1||d.colors.length>3||d.colors.some(c=>typeof c!=='string'||!/^#[0-9a-f]{6}$/i.test(c))||new Set(d.colors.map(c=>c.toLowerCase())).size!==d.colors.length)return reply({error:'Choose one to three distinct colors.'},400);
+   const o=await get('access_token=eq.'+d.accessToken);
+   if(!o||o.status!=='Paid'||!['Package','Proposal'].includes(o.kind))return reply({error:'Paid project required.'},403);
+   const r=await fetch(b+'purchase_orders?id=eq.'+o.id,{method:'PATCH',headers:h,body:JSON.stringify({intake:{...(o.intake||{}),palette:d.colors}})});
+   return r.ok?reply({success:true}):reply({error:'Unable to save palette.'},503);
   }
   if(d.action==='approveEstimate'){
    if(!await owner(request,e)||!uuid.test(d.id||''))return reply({error:'Access denied.'},403);
@@ -81,6 +107,7 @@ export async function onRequestPost({request,env:e}){
    const o=await get('access_token=eq.'+d.accessToken);
    if(!o||o.status!=='Paid'||!['Package','Proposal'].includes(o.kind))return reply({error:'Paid project required.'},403);
    if(d.action==='book'){
+    return reply({error:'Launch windows are confirmed by the owner. Please share your preferred launch date in the questionnaire.'},403);
     if(typeof d.start!=='string'||!/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{3})?Z$/.test(d.start))return reply({error:'Invalid time.'},400);
     const r=await fetch(b+'rpc/reserve_project_window',{method:'POST',headers:h,body:JSON.stringify({p_order:o.id,p_start:d.start})});
     if(!r.ok||!(await r.json()))return reply({error:'That window is unavailable. Choose another.'},409);
@@ -116,7 +143,7 @@ export async function onRequestPost({request,env:e}){
    if(!token.test(d.accessToken||'')||!uuid.test(d.requestKey||'')||d.accept!==true||d.version!==version||typeof d.signer!=='string'||d.signer.trim().length<2||d.signer.length>120)return reply({error:'Signed approval required.'},400);
    const parent=await get('access_token=eq.'+d.accessToken);
    if(!parent||parent.status!=='Paid'||!['Package','Proposal'].includes(parent.kind))return reply({error:'Paid project required.'},403);
-   const plans={Essential:4900,Growth:9900,Premium:19900},amount=plans[d.plan];
+   const plans=Object.fromEntries(carePlans.map(([name,cents])=>[name,cents])),amount=plans[d.plan];
    if(!Number.isSafeInteger(amount))return reply({error:'Invalid care plan.'},400);
    let o=await get('parent_id=eq.'+parent.id+'&kind=eq.Maintenance&status=neq.Cancelled');
    if(o&&o.title!==d.plan+' Care')return reply({error:'A care plan already exists. Contact Mintfluences to change it.'},409);
@@ -130,7 +157,11 @@ export async function onRequestPost({request,env:e}){
    if(!token.test(d.accessToken||''))return reply({error:'Invalid link.'},404);
    const o=await get('access_token=eq.'+d.accessToken);
    if(!o||o.status==='Cancelled')return reply({error:'Link unavailable.'},404);
-   if(d.action==='review')return reply({title:o.title,scope:o.scope,total:o.total_cents,kind:o.kind,status:o.status,version,agreement});
+   if(d.action==='review'){
+    const q=await fetch(b+'project_bookings?order_id=eq.'+o.id+'&select=starts_at,ends_at',{headers:h});
+    const booking=q.ok?(await q.json())[0]:null;
+    return reply({title:o.title,scope:o.scope,total:o.total_cents,kind:o.kind,status:o.status,version,agreement,booking,due:o.due_at});
+   }
    if(d.action==='accept'){
     if(d.accept!==true||d.version!==version||typeof d.signer!=='string'||d.signer.trim().length<2||d.signer.length>120||o.status==='Paid'||o.kind==='Proposal'&&o.agreement_version!==version)return reply({error:'Agreement signature required or order unavailable.'},409);
     const r=await fetch(b+'purchase_orders?id=eq.'+o.id+'&status=in.(Draft,Accepted)',{method:'PATCH',headers:h,body:JSON.stringify({status:'Accepted',agreement_version:version,accepted_at:o.accepted_at||new Date().toISOString(),signer_name:d.signer.trim(),signed_agreement:agreement+'\\nScope: '+o.scope+'\\nTotal USD cents: '+o.total_cents})});
@@ -138,7 +169,7 @@ export async function onRequestPost({request,env:e}){
     return reply({url:await checkout(e,o)});
    }
    if(o.status!=='Paid'||!o.project_id||!d.intake||typeof d.intake!=='object')return reply({error:'Payment required.'},403);
-   const intake={};for(const k of ['business','audience','goals','content','domain','contact','timeline'])intake[k]=String(d.intake[k]||'').slice(0,2000);
+   const intake={...(o.intake||{})};for(const k of ['business','audience','goals','content','domain','contact','timeline'])intake[k]=String(d.intake[k]||'').slice(0,2000);
    if(!intake.business||!intake.contact||!intake.goals)return reply({error:'Complete required fields.'},400);
    const r=await fetch(b+'purchase_orders?id=eq.'+o.id,{method:'PATCH',headers:h,body:JSON.stringify({intake})});
    return r.ok?reply({success:true}):reply({error:'Unable to save intake.'},503);
