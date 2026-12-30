@@ -24,7 +24,7 @@ export function serviceBody(n,t,d,section,link,cta) {
   'Booking Systems':['Service and availability planning','Appointment request interface','Scheduling integration as scoped','Confirmation workflow and testing'],
   'Client Portals':['Access and role planning','Authenticated workspace design','Project updates and document access as scoped','Permission testing and handover']
  };
- return section('Service overview',t,'<p>'+d+'</p>'+link('/estimate/?service='+encodeURIComponent(n),'Start Project','btn')+'<h3>Who benefits</h3><p>'+audience+'.</p><h3>What is included</h3><p>'+includes+'.</p>')
+ return section('Service overview',t,'<p>'+d+'</p>'+'<h3>Who benefits</h3><p>'+audience+'.</p><h3>What is included</h3><p>'+includes+'.</p>')
  +(design?section('Deliverables','What we can build together','<ul>'+deliverables[n].map(x=>'<li>'+x+'</li>').join('')+'</ul><h3>Available to include</h3><p>Copywriting, additional pages, booking, e-commerce, custom dashboards, analytics, automation, integrations and ongoing maintenance can be scoped in your proposal. Third-party fees and advanced functionality are quoted separately.</p>'):'')
  +section('Delivery','How the work progresses','<p>'+process+'</p><p>We confirm responsibilities, deliverables and review milestones in your proposal.</p>')
  +infra+section('Investment','Applicable packages','<p>'+price+'. Final pricing depends on scope and integrations.</p>'+link('/pricing/','View pricing →'))
@@ -32,3 +32,4 @@ export function serviceBody(n,t,d,section,link,cta) {
  +section('Questions','Frequently asked questions','<details class="faq"><summary>Are third-party fees included?</summary><p>External subscriptions, hosting and processing fees are separate unless included in your proposal.</p></details><details class="faq"><summary>How do we begin?</summary><p>Share your requirements in the project inquiry. We will review the scope before proposing deliverables and timing.</p></details>')
  +section('Next steps','Start your project',`<p>Choose your starting scope and see a priced estimate, or request a consultation to discuss your requirements.</p><div class="actions">`+link('/estimate/?service='+encodeURIComponent(n),'Build a priced project','btn')+link('/contact/?service='+encodeURIComponent(n)+'#consultation','Request a consultation','btn outline')+'</div>');
 }
+
