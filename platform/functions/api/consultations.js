@@ -36,8 +36,26 @@ export async function onRequestPost({request,env:e}){
     if(!a.ok||!b.ok||!c.ok)throw Error();return reply({slots:await a.json(),requests:await b.json(),afterHours:await c.json()});
    }
    if(d.action==='afterHoursStatus'&&uuid.test(d.id||'')&&['Confirmed','Declined'].includes(d.status)){
-    const r=await fetch(base+'after_hours_requests?id=eq.'+d.id+'&status=eq.Pending',{method:'PATCH',headers,body:JSON.stringify({status:d.status})});
-    return reply({success:r.ok},r.ok?200:503);
+    const target=base+'after_hours_requests?id=eq.'+d.id;
+    if(d.status==='Declined'){
+     const r=await fetch(target+'&status=eq.Pending',{method:'PATCH',headers,body:JSON.stringify({status:'Declined'})});
+     return reply({success:r.ok},r.ok?200:503);
+    }
+    if(e.STRIPE_LIVE_ENABLED!=='true'||! /^(sk|rk)_live_/.test(e.STRIPE_LIVE_SECRET||'')||!e.STRIPE_WEBHOOK_SECRET)
+     return reply({error:'Live payments are not configured. Request remains pending.'},503);
+    const lookup=await fetch(target+'&status=eq.Pending',{headers});
+    if(!lookup.ok)return reply({error:'Unable to load request.'},503);
+    const [item]=await lookup.json();
+    if(!item)return reply({error:'Request already reviewed.'},409);
+    const origin=new URL(request.url).origin;
+    const body=new URLSearchParams({mode:'payment',customer_email:item.email,success_url:origin+'/payment-return/',cancel_url:origin+'/contact/','metadata[after_hours_id]':item.id,'line_items[0][price_data][currency]':'usd','line_items[0][price_data][unit_amount]':'10000','line_items[0][price_data][product_data][name]':'Mintfluences after-hours consultation','line_items[0][quantity]':'1'});
+    const checkout=await fetch('https://api.stripe.com/v1/checkout/sessions',{method:'POST',headers:{Authorization:'Bearer '+e.STRIPE_LIVE_SECRET,'Idempotency-Key':'after-hours-'+item.id},body});
+    if(!checkout.ok)return reply({error:'Unable to create Stripe checkout. Request remains pending.'},503);
+    const session=await checkout.json();
+    const saved=await fetch(target+'&status=eq.Pending',{method:'PATCH',headers,body:JSON.stringify({stripe_session_id:session.id,checkout_url:session.url})});
+    if(!saved.ok)return reply({error:'Unable to save checkout. Retry to recover it.'},503);
+    await notify(e,item.email,'Your Mintfluences consultation','Your after-hours consultation has been approved. Pay the $100 fee here: '+session.url);
+    return reply({success:true,checkoutUrl:session.url});
    }
    if(d.action==='slot'){
     const start=Date.parse(d.start),end=Date.parse(d.end);

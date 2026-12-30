@@ -1,0 +1,24 @@
+name: After-hours consultation follow-up
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+permissions: {}
+concurrency:
+  group: after-hours-follow-up
+  cancel-in-progress: false
+jobs:
+  follow-up:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Run configured follow-up
+        env:
+          CRON_SECRET: ${{ secrets.MINTFLUENCES_CRON_SECRET }}
+        run: |
+          if [ -z "$CRON_SECRET" ]; then
+            echo "Follow-up not configured."
+            exit 0
+          fi
+          curl --fail --silent --show-error --max-time 120 \
+            -X POST -H "Authorization: Bearer $CRON_SECRET" \
+            https://www.mintfluences.com/api/after-hours-automation
