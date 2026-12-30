@@ -1,3 +1,4 @@
+import {sendEmail} from '../_lib/email.js';
 export async function onRequestPost({request,env}){
  const fail=(status=401)=>Response.json({error:'Access denied.'},{status,headers:{'Cache-Control':'no-store'}});
  const token=request.headers.get('Authorization')?.replace(/^Bearer /,'');
@@ -10,9 +11,11 @@ export async function onRequestPost({request,env}){
   if(!env.RESEND_API_KEY||!env.FROM_EMAIL)return Response.json({error:'Email sending is not configured.'},{status:503});
   const q=await fetch(env.SUPABASE_URL+'/rest/v1/inquiries?id=eq.'+d.id+'&select=id,business,email',{headers});
   if(!q.ok)return fail(503);const [lead]=await q.json();if(!lead)return fail(404);
-  const sent=await fetch('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+env.RESEND_API_KEY,'Content-Type':'application/json'},body:JSON.stringify({from:env.FROM_EMAIL,to:[env.NOTIFY_EMAIL||'customerservice@mintfluences.com'],reply_to:lead.email,subject:'Mintfluences inquiry notification',text:'Inquiry '+lead.id+' from '+lead.business+'. Review it in the owner dashboard.'})});
-  const p=await fetch(env.SUPABASE_URL+'/rest/v1/inquiries?id=eq.'+d.id,{method:'PATCH',headers,body:JSON.stringify({notification_status:sent.ok?'Sent':'Failed',notification_checked_at:new Date().toISOString()})});
-  return sent.ok&&p.ok?Response.json({success:true}):Response.json({error:'Email provider or status update failed ('+sent.status+').'},{status:503});
+  let sent=false,deliveryError='';
+  try{sent=await sendEmail(env,env.NOTIFY_EMAIL||'customerservice@mintfluences.com','Mintfluences inquiry notification','Inquiry '+lead.id+' from '+lead.business+'. Review it in the owner dashboard.',lead.email)}catch(e){deliveryError=e.message}
+  const p=await fetch(env.SUPABASE_URL+'/rest/v1/inquiries?id=eq.'+d.id,{method:'PATCH',headers,body:JSON.stringify({notification_status:sent?'Sent':'Failed',notification_checked_at:new Date().toISOString()})});
+  if(!p.ok)return Response.json({error:'Notification status could not be saved ('+p.status+').',emailSent:sent},{status:503});
+  return sent?Response.json({success:true}):Response.json({error:deliveryError||'Email delivery failed.'},{status:503});
  }
  const statuses=['New','Contacted','Qualified','Consultation scheduled','Proposal sent','Negotiation','Won','Lost','Follow-up required'];
  if(d.action!=='update'||!/^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i.test(d.id)||!statuses.includes(d.status))return fail(400);

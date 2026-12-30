@@ -102,3 +102,18 @@ body{line-height:1.6}
 .owner-nav button{margin:0}
 .owner-view input,.owner-view select,.owner-view textarea{max-width:100%}
 @media(max-width:650px){.owner-nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.owner-nav button{padding:10px 6px;font-size:13px}.owner-view{padding:16px}}
+
+/* Individual service pages */
+.service-detail .intro{padding-top:clamp(24px,3vw,42px);padding-bottom:16px}
+.service-detail .intro h1{font-size:clamp(36px,4.5vw,62px);margin:6px 0 10px}
+.service-detail .intro .lede{margin:0}
+.service-detail .section{padding-top:22px;padding-bottom:22px;border-top:1px solid var(--silver)}
+.service-detail .section h2{font-size:clamp(26px,3vw,39px);margin:4px 0 12px}
+.service-detail .section h3{font-size:21px;margin:16px 0 5px}
+.service-detail .section p{margin:6px 0 10px;max-width:780px}
+.service-detail .section .eyebrow{margin:0}
+.service-detail .section ul{margin:8px 0 14px;padding-left:22px}
+.service-detail .section li{padding:2px 0}
+.service-detail .faq{padding:10px 0}
+.service-detail .actions{margin:10px 0;gap:10px}
+@media(max-width:650px){.service-detail .section{padding-top:16px;padding-bottom:16px}.service-detail .intro{padding-top:22px;padding-bottom:14px}}

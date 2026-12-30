@@ -1,3 +1,4 @@
+import {sendEmail} from '../_lib/email.js';
 const reply=(error,status)=>Response.json({error},{status,headers:{'Cache-Control':'no-store'}});
 export async function onRequestPost({request,env}){
  if(!env.SUPABASE_URL||!env.SUPABASE_SERVICE_KEY||!env.TURNSTILE_SECRET)return reply('Inquiry service is not configured.',503);
@@ -24,10 +25,8 @@ export async function onRequestPost({request,env}){
   const [lead]=await db.json();
   if(env.RESEND_API_KEY&&env.FROM_EMAIL){
    const send=async(to,subject,body,key)=>{
-    try{const r=await fetch('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+env.RESEND_API_KEY,'Content-Type':'application/json','Idempotency-Key':key},body:JSON.stringify({from:env.FROM_EMAIL,to:[to],reply_to:email,subject,text:body})});
-     if(!r.ok)console.error('Inquiry email provider rejected',key,r.status);
-     return r.ok;
-    }catch{console.error('Inquiry email provider unavailable',key);return false}
+    try{return await sendEmail(env,to,subject,body,email,key)}
+    catch(e){console.error('Inquiry email delivery failed',key,e.message);return false}
    };
    const recipient=env.NOTIFY_EMAIL||'customerservice@mintfluences.com';
    const [ownerSent]=await Promise.all([
