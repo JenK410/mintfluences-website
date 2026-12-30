@@ -56,6 +56,19 @@ export const carePlans=[
 ];
 export const estimate=ids=>ids.reduce((n,id)=>n+(features.find(f=>f[0]===id)?.[2]||0),0);
 export const basePackages=new Set(features.slice(0,22).map(f=>f[0]));
+export const included={
+ single:[],standard:['dns'],professional:['animation','forms'],premium:['animation','forms','database'],
+ luxury:['animation','forms'],store:['stripe'], 'advanced-store':['stripe','accounts','inventory'],
+ commerce:['stripe','shipping','tracking','inventory','accounts'],'bespoke-commerce':['stripe','shipping','tracking','inventory','accounts'],
+ 'booking-site':[], 'custom-booking':['booking'],'admin-site':['booking','owner'],management:['booking','owner','auth','push'],
+ portal:['auth'],dashboard:['auth'],saas:['auth','database'],membership:['auth','accounts']
+};
+export const customThreshold=2;
+export function scopeSelection(ids){
+ const bases=ids.filter(id=>basePackages.has(id)),base=bases[0];
+ const extras=ids.filter(id=>!basePackages.has(id)&&!(included[base]||[]).includes(id));
+ return {base,bases,extras,custom:bases.length!==1||base!=='single'||extras.length>customThreshold||extras.some(id=>!['copy','revision'].includes(id))};
+}
 export const reviewOnly=new Set(features.filter(f=>basePackages.has(f[0])&&f[0]!=='single').map(f=>f[0]).concat(['rush','api','migration']));
 export const packages={
  'single-page':{title:'Landing Page',cents:49900,scope:'One responsive page with up to five sections, one contact form, basic SEO and social links. Client supplies approved copy and imagery. Two revision rounds. Hosting, domain and third-party fees excluded.',addons:{copy:{title:'Page copywriting',cents:7500},extra:{title:'Additional revision round',cents:5000}}}

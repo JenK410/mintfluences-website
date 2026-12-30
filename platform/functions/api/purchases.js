@@ -1,6 +1,6 @@
 import {packages,version,agreement,reply,uuid,token,db,base,email,mail,owner,origin,checkout} from '../_lib/purchases.js';
 import {allowed} from '../_lib/rate.js';
-import {features,estimate,reviewOnly,basePackages,carePlans} from '../../features.js';
+import {features,estimate,reviewOnly,basePackages,carePlans,scopeSelection} from '../../features.js';
 export async function onRequestPost({request,env:e}){
  if(!e.SUPABASE_URL||!e.SUPABASE_SERVICE_KEY||request.headers.get('Origin')!==new URL(request.url).origin)return reply({error:'Access denied.'},403);
  if(Number(request.headers.get('Content-Length')||0)>12000)return reply({error:'Request too large.'},413);
@@ -30,10 +30,11 @@ export async function onRequestPost({request,env:e}){
    const check=await v.json();if(!check.success||check.hostname!==new URL(request.url).hostname||check.action!=='estimate')return reply({error:'Verification failed.'},400);
    if(!email(d.email)||typeof d.name!=='string'||!d.name.trim()||d.name.length>120||typeof d.phone!=='string'||!/^\+?[\d\s().-]{7,25}$/.test(d.phone)||typeof d.business!=='string'||!d.business.trim()||d.business.length>160||typeof d.timeline!=='string'||!d.timeline.trim()||d.timeline.length>500||!Array.isArray(d.features)||!d.features.length||new Set(d.features).size!==d.features.length||d.features.some(id=>!features.some(f=>f[0]===id)))return reply({error:'Check contact details, features and timeline.'},400);
    const scope=d.features.map(id=>features.find(f=>f[0]===id)[1]).join(', ')+' | Timeline: '+d.timeline;
-   if(d.features.filter(id=>basePackages.has(id)).length>1||d.direct===true&&d.features.filter(id=>basePackages.has(id)).length!==1)return reply({error:'Choose one base package and any add-ons for direct checkout.'},400);
+   if(d.direct===true&&d.features.filter(id=>basePackages.has(id)).length!==1)return reply({error:'Choose one base package for direct checkout.'},400);
    const direct=d.direct===true;
    if(direct&&(typeof d.signer!=='string'||d.signer.trim().length<2||d.signer.length>120))return reply({error:'A typed signature is required.'},400);
-   if(direct&&(d.accept!==true||d.version!==version||d.features.some(id=>reviewOnly.has(id))))return reply({error:'This scope requires an owner-reviewed proposal.'},400);
+   if(direct&&(d.accept!==true||d.version!==version||scopeSelection(d.features).custom||d.features.some(id=>reviewOnly.has(id))))return reply({error:'This scope requires an owner-reviewed proposal.'},400);
+   if(!direct&&!scopeSelection(d.features).custom)return reply({error:'This scope is eligible for direct checkout.'},400);
    if(!uuid.test(d.requestKey||''))return reply({error:'Invalid request.'},400);
    let o=await get('request_key=eq.'+d.requestKey);
    if(!o){try{o=await insert({request_key:d.requestKey,email:d.email,contact_name:d.name,phone:d.phone,business:d.business,title:'Custom project estimate',scope,total_cents:estimate(d.features),kind:'Proposal',status:direct?'Accepted':'Draft',...(direct?{agreement_version:version,accepted_at:new Date().toISOString(),signer_name:d.signer.trim(),signed_agreement:agreement+'\\nScope: '+scope+'\\nTotal USD cents: '+estimate(d.features)}:{})})}catch{o=await get('request_key=eq.'+d.requestKey)}}
