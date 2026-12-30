@@ -29,15 +29,12 @@
       preview.querySelector('[data-frame]').dataset.frame = device;
       preview.querySelector('[data-preview-label]').textContent = 'Desktop capture · ' + name + ' · ' + device + ' frame';
       preview.querySelector('[data-preview-link]').href = '/portfolio/' + slug + '/';
-      function showFallback(){
-      const f=preview.querySelector('[data-preview-fallback]');f.querySelector('.eyebrow').textContent='Digital solutions';f.querySelector('p:not(.eyebrow)').textContent='Websites, commerce and connected business systems.';f.querySelector('a').textContent='Explore our services →';f.querySelector('a').href='/services/';
-      preview.querySelector('[data-preview-fallback]').hidden=false;
-      for(const el of preview.querySelectorAll('.preview-head,.device-controls,.preview-stage,[data-preview-label],[data-preview-link]'))el.hidden=true;
-    }
-    preview.hidden=true;
     preview.querySelectorAll('[data-project]').forEach(b => b.setAttribute('aria-pressed', String(Number(b.dataset.project) === project)));
       preview.querySelectorAll('[data-device]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.device === device)));
     };
+    let portrait;
+    fetch('/api/homepage-visual').then(r=>r.json()).then(v=>{portrait=v;if(v.available&&preview.querySelector('[data-preview-fallback]').hidden===false)applyPortrait()}).catch(()=>{});
+    function applyPortrait(){if(!portrait?.available)return;const image=preview.querySelector('[data-preview-fallback] img');image.src='/api/homepage-visual?image=1&v='+Date.now();image.alt=portrait.alt||'Mintfluences founder portrait';image.classList.add('founder-portrait')}
     function showFallback(){
       const f=preview.querySelector('[data-preview-fallback]');f.querySelector('.eyebrow').textContent='Digital solutions';f.querySelector('p:not(.eyebrow)').textContent='Websites, commerce and connected business systems.';f.querySelector('a').textContent='Explore our services →';f.querySelector('a').href='/services/';
       preview.querySelector('[data-preview-fallback]').hidden=false;
@@ -71,8 +68,8 @@
       const first=enabled.find(x=>projects.some(p=>p[1]===x.project));
       if(first){project=projects.findIndex(p=>p[1]===first.project);update()}
       else if(customFeatured.length)showCustom(customFeatured[0]);
-      else showFallback();
-    }).catch(showFallback).finally(()=>{preview.hidden=false});
+      else {showFallback();applyPortrait()}
+    }).catch(()=>{showFallback();applyPortrait()}).finally(()=>{preview.hidden=false});
   }
   const items = [...document.querySelectorAll('[data-lightbox]')];
   const dialog = document.querySelector('dialog.lightbox');
@@ -94,6 +91,9 @@
   });
   dialog.addEventListener('close', () => opener?.focus());
 })();
+
+
+
 
 
 

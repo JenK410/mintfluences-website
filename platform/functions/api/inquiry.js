@@ -1,3 +1,4 @@
+import {inquiryPreview} from '../_lib/inquiry-preview.js';
 import {sendEmail} from '../_lib/email.js';
 const reply=(error,status)=>Response.json({error},{status,headers:{'Cache-Control':'no-store'}});
 export async function onRequestPost({request,env}){
@@ -30,7 +31,7 @@ export async function onRequestPost({request,env}){
    };
    const recipient=env.NOTIFY_EMAIL||'customerservice@mintfluences.com';
    const [ownerSent]=await Promise.all([
-    send(recipient,'New Mintfluences inquiry','New inquiry '+lead.id+' from '+record.business+' ('+email+'). Review it in the owner dashboard.','inquiry-owner-'+lead.id),
+    send(recipient,'New Mintfluences inquiry',inquiryPreview({...record,...lead}),'inquiry-owner-'+lead.id),
     send(email,'Mintfluences received your inquiry','Thank you. We received your project inquiry and will review it.','inquiry-confirm-'+lead.id)
    ]);
    await fetch(env.SUPABASE_URL+'/rest/v1/inquiries?id=eq.'+lead.id,{method:'PATCH',headers:{apikey:env.SUPABASE_SERVICE_KEY,Authorization:'Bearer '+env.SUPABASE_SERVICE_KEY,'Content-Type':'application/json'},body:JSON.stringify({notification_status:ownerSent?'Sent':'Failed',notification_checked_at:new Date().toISOString()})}).catch(()=>null);
@@ -39,3 +40,4 @@ export async function onRequestPost({request,env}){
  }catch{return reply('Check your details and try again.',400)}
 }
 import {allowed} from '../_lib/rate.js';
+
