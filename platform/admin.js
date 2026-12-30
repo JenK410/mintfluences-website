@@ -18,12 +18,13 @@ if(form){
 if(form)form.onsubmit=async e=>{e.preventDefault();status.textContent='Signing in…';try{const r=await fetch('/api/session',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.fromEntries(new FormData(form)))});const j=await r.json();if(!r.ok)throw Error(j.error);token=j.token;form.hidden=true;status.textContent='Signed in as owner.';await refresh()}catch(err){status.textContent=err.message||'Sign in failed.'}};
 async function api(data){const r=await fetch('/api/leads',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify(data)});const j=await r.json();if(!r.ok)throw Error(j.error);return j}
 async function mountEmailStatus(){
- const box=document.createElement('p');panel.prepend(box);
+ const box=document.createElement('p');sections.overview.prepend(box);
  try{const s=await api({action:'emailStatus'});box.textContent=s.configured?'Inquiry email configured · '+s.recipient:'Inquiry email sending is not configured.'}catch{box.textContent='Email status unavailable.'}
 }
-async function refresh(){try{const {leads}=await api({action:'list'});panel.replaceChildren();const h=document.createElement('h2');h.textContent='Lead inbox · '+leads.length;panel.append(h);mountEmailStatus();mountPortfolio();mountConsultations();
-mountPurchases();const logout=document.createElement('button');logout.textContent='Sign out';logout.onclick=()=>{token=undefined;panel.replaceChildren();form.hidden=false;status.textContent='Signed out.'};panel.append(logout);
-for(const lead of leads){const row=document.createElement('article');row.className='admin-row';const h=document.createElement('h3');h.textContent=lead.business+' · '+lead.name;row.append(h);const p=document.createElement('p');p.textContent=[lead.email,lead.projects.join(', '),lead.budget,new Date(lead.created_at).toLocaleDateString(),lead.objectives].join(' | ');row.append(p);const select=document.createElement('select');select.setAttribute('aria-label','Lead status');for(const s of ['New','Contacted','Qualified','Consultation scheduled','Proposal sent','Negotiation','Won','Lost','Follow-up required']){const o=new Option(s,s);select.add(o)}select.value=lead.status;select.onchange=async()=>{try{await api({action:'update',id:lead.id,status:select.value});status.textContent='Lead updated.'}catch{status.textContent='Update failed.';select.value=lead.status}};row.append(select);const delivery=document.createElement('p');delivery.textContent='Owner notification: '+(lead.notification_status||'Unknown');const resend=document.createElement('button');resend.textContent='Resend owner notification';resend.onclick=async()=>{resend.disabled=true;try{await api({action:'resend',id:lead.id});delivery.textContent='Owner notification: Sent'}catch(err){delivery.textContent=err.message}finally{resend.disabled=false}};row.append(delivery,resend);const pay=document.createElement('button');pay.textContent='Create payment checkout';pay.onclick=async()=>{const kind=prompt('Payment type: Deposit, Balance, Invoice, Milestone or Maintenance','Deposit');if(!kind)return;const amount=prompt('Approved total project quote in USD:');if(!amount)return;try{const r=await fetch('/api/deposit',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({leadId:lead.id,quoteCents:Math.round(Number(amount)*100),kind,amountCents:['Invoice','Milestone','Maintenance'].includes(kind)?Math.round(Number(prompt('Approved payment amount in USD:'))*100):undefined})});const j=await r.json();if(!r.ok)throw Error(j.error);const a=document.createElement('a');a.href=j.url;a.textContent='Open Stripe checkout';a.target='_blank';a.rel='noopener';row.append(a)}catch(e){status.textContent=e.message}};row.append(pay);panel.append(row)}}catch(err){status.textContent=err.message}}
+let sections;
+async function refresh(){try{const {leads}=await api({action:'list'});panel.replaceChildren();sections=mountOwnerNavigation(leads.length);const h=document.createElement('h2');h.textContent='Lead inbox · '+leads.length;sections.inquiries.append(h);mountEmailStatus();mountPortfolio();mountConsultations();
+mountPurchases();const logout=document.createElement('button');logout.textContent='Sign out';logout.onclick=()=>{token=undefined;panel.replaceChildren();form.hidden=false;status.textContent='Signed out.'};sections.overview.append(logout);
+for(const lead of leads){const row=document.createElement('article');row.className='admin-row';const h=document.createElement('h3');h.textContent=lead.business+' · '+lead.name;row.append(h);const p=document.createElement('p');p.textContent=[lead.email,lead.projects.join(', '),lead.budget,new Date(lead.created_at).toLocaleDateString(),lead.objectives].join(' | ');row.append(p);const select=document.createElement('select');select.setAttribute('aria-label','Lead status');for(const s of ['New','Contacted','Qualified','Consultation scheduled','Proposal sent','Negotiation','Won','Lost','Follow-up required']){const o=new Option(s,s);select.add(o)}select.value=lead.status;select.onchange=async()=>{try{await api({action:'update',id:lead.id,status:select.value});status.textContent='Lead updated.'}catch{status.textContent='Update failed.';select.value=lead.status}};row.append(select);const delivery=document.createElement('p');delivery.textContent='Owner notification: '+(lead.notification_status||'Unknown');const resend=document.createElement('button');resend.textContent='Resend owner notification';resend.onclick=async()=>{resend.disabled=true;try{await api({action:'resend',id:lead.id});delivery.textContent='Owner notification: Sent'}catch(err){delivery.textContent=err.message}finally{resend.disabled=false}};row.append(delivery,resend);const pay=document.createElement('button');pay.textContent='Create payment checkout';pay.onclick=async()=>{const kind=prompt('Payment type: Deposit, Balance, Invoice, Milestone or Maintenance','Deposit');if(!kind)return;const amount=prompt('Approved total project quote in USD:');if(!amount)return;try{const r=await fetch('/api/deposit',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({leadId:lead.id,quoteCents:Math.round(Number(amount)*100),kind,amountCents:['Invoice','Milestone','Maintenance'].includes(kind)?Math.round(Number(prompt('Approved payment amount in USD:'))*100):undefined})});const j=await r.json();if(!r.ok)throw Error(j.error);const a=document.createElement('a');a.href=j.url;a.textContent='Open Stripe checkout';a.target='_blank';a.rel='noopener';row.append(a)}catch(e){status.textContent=e.message}};row.append(pay);sections.inquiries.append(row)}}catch(err){status.textContent=err.message}}
 
 function mountPortfolio(){
  const area=document.createElement('section'), title=document.createElement('h2'), project=document.createElement('select'), body=document.createElement('div'), upload=document.createElement('form');
@@ -37,7 +38,7 @@ function mountPortfolio(){
    const ol=document.createElement('label');ol.textContent='Display order';order.type='number';order.min=0;order.max=9999;order.required=true;order.value=row.sort_order;ol.append(order);save.textContent='Save feature settings';f.append(label,ol,save);
    f.onsubmit=async e=>{e.preventDefault();try{await featuredCall({action:'featuredUpdate',project:row.project,enabled:toggle.checked,sort_order:Number(order.value)});status.textContent='Featured settings saved.'}catch(err){status.textContent=err.message}};featured.append(f);
   }}).catch(err=>{explanation.textContent=err.message});
-  panel.append(featured);
+  sections.portfolio.append(featured);
  for(const [label,value] of [['CR Candles','cr-candles'],['Remnant Cutz','remnant-cutz'],['Wallflower Garden','wallflower-garden']])project.add(new Option(label,value));
  upload.innerHTML='<label>Image or video<input type="file" name="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm" required></label><label>Caption<input name="caption" maxlength="300" required></label><button>Upload and publish</button>';
  const call=async payload=>{
@@ -60,7 +61,7 @@ function mountPortfolio(){
   }catch(e){body.textContent=e.message}
  }
  upload.onsubmit=async e=>{e.preventDefault();const data=new FormData(upload);data.set('project',project.value);try{await call(data);upload.reset();status.textContent='Media published.';await load()}catch(err){status.textContent=err.message}};
- project.onchange=load;area.append(title,project,upload,body);panel.append(area);load();
+ project.onchange=load;area.append(title,project,upload,body);sections.portfolio.append(area);load();
 }
 
 function mountConsultations(){
@@ -99,7 +100,7 @@ function mountConsultations(){
   }catch(e){list.textContent=e.message}
  }
  form.onsubmit=async e=>{e.preventDefault();const f=new FormData(form);try{await call({action:'slot',start:new Date(f.get('start')).toISOString(),end:new Date(f.get('end')).toISOString()});form.reset();await load()}catch(err){status.textContent=err.message}};
- area.append(title,form,list);panel.append(area);load();
+ area.append(title,form,list);sections.schedule.append(area);load();
 }
 
 function mountPurchases(){
@@ -126,7 +127,26 @@ function mountPurchases(){
   const order=document.createElement('form');order.innerHTML='<h3>Enter an accepted consultation project</h3><label>Client full name<input name="contactName" required maxlength="120"></label><label>Business<input name="business" required maxlength="160"></label><label>Email<input name="email" type="email" required></label><label>Phone<input name="phone" type="tel" required></label><label>Project title<input name="title" required maxlength="160"></label><label>Agreed deliverables and requirements<textarea name="scope" required maxlength="4500"></textarea></label><label>Agreed timeline and launch date<input name="timeline" required maxlength="500"></label><label>Project total in USD<input name="amount" type="number" min="1" step=".01" required></label><label class="check"><input name="confirmed" type="checkbox" required> I confirm the client accepted the proposed scope in consultation.</label><button>Send agreement and 50% deposit link</button>';
   let orderKey=crypto.randomUUID();
   order.onsubmit=async e=>{e.preventDefault();const b=order.querySelector('button');b.disabled=true;try{const d=Object.fromEntries(new FormData(order));const r=await call({...d,action:'consultationOrder',confirmed:true,total:Math.round(Number(d.amount)*100),requestKey:orderKey});status.textContent=r.emailSent?'Agreement and deposit link emailed.':'Email failed. Copy the private link.';const a=document.createElement('a');a.href=r.url;a.textContent='Private agreement and deposit link';area.append(a);orderKey=crypto.randomUUID();order.reset();await load()}catch(err){status.textContent=err.message}finally{b.disabled=false}};
-  area.append(h,order,f,list);panel.append(area);load();
+  area.append(h,order,f,list);sections.projects.append(area);load();
 }
 
 
+
+function mountOwnerNavigation(count){
+ const definitions=[['overview','Overview'],['inquiries','Inquiries ('+count+')'],['projects','Projects & payments'],['schedule','Consultations'],['portfolio','Portfolio']];
+ const nav=document.createElement('div'),views={};nav.className='owner-nav';nav.setAttribute('role','tablist');nav.setAttribute('aria-label','Owner dashboard sections');panel.append(nav);
+ const tabs=[];
+ function select(index,focus=false){
+  definitions.forEach(([key],i)=>{tabs[i].setAttribute('aria-selected',String(i===index));tabs[i].tabIndex=i===index?0:-1;views[key].hidden=i!==index});
+  if(focus)tabs[index].focus();
+ }
+ definitions.forEach(([key,label],i)=>{
+  const tab=document.createElement('button'),view=document.createElement('section');
+  tab.type='button';tab.id='owner-tab-'+key;tab.textContent=label;tab.setAttribute('role','tab');tab.setAttribute('aria-controls','owner-view-'+key);
+  view.id='owner-view-'+key;view.className='owner-view';view.setAttribute('role','tabpanel');view.setAttribute('aria-labelledby',tab.id);view.tabIndex=0;
+  tab.onclick=()=>select(i);tab.onkeydown=e=>{let n;if(e.key==='ArrowRight')n=(i+1)%definitions.length;else if(e.key==='ArrowLeft')n=(i+definitions.length-1)%definitions.length;else if(e.key==='Home')n=0;else if(e.key==='End')n=definitions.length-1;else return;e.preventDefault();select(n,true)};
+  tabs.push(tab);views[key]=view;nav.append(tab);panel.append(view);
+ });
+ views.overview.innerHTML='<h2>Owner overview</h2><p>Manage incoming inquiries, project agreements and payments, consultation requests, and featured work using the sections above.</p>';
+ select(0);return views;
+}

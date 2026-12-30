@@ -86,3 +86,19 @@ body{line-height:1.6}
 .contact-grid label{margin:0}
 @media(max-width:900px){.pricing-category .plans{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:650px){.builder-contact .contact-grid,.pricing-category .plans{grid-template-columns:1fr}}
+
+/* Owner workspace */
+#dashboard{margin-top:28px}
+.owner-nav{display:flex;flex-wrap:wrap;gap:8px;border-bottom:1px solid var(--silver);padding-bottom:14px;margin-bottom:24px}
+.owner-nav button{background:transparent;color:var(--forest);border:1px solid var(--silver);padding:10px 16px;font-size:14px}
+.owner-nav button[aria-selected="true"]{background:var(--forest);color:white;border-color:var(--forest)}
+.owner-view{background:var(--white);border:1px solid var(--silver);padding:clamp(18px,3vw,38px);min-width:0}
+.owner-view h2{font-size:clamp(27px,3vw,40px);margin:0 0 16px}
+.owner-view h3{font-size:24px}
+.owner-view>section+section{border-top:1px solid var(--silver);margin-top:28px;padding-top:24px}
+.owner-view form{max-width:760px}
+.owner-view article{padding:18px 0;border-bottom:1px solid var(--silver);overflow-wrap:anywhere}
+.owner-view button{margin:4px 6px 4px 0}
+.owner-nav button{margin:0}
+.owner-view input,.owner-view select,.owner-view textarea{max-width:100%}
+@media(max-width:650px){.owner-nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.owner-nav button{padding:10px 6px;font-size:13px}.owner-view{padding:16px}}
