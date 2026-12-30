@@ -19,6 +19,6 @@ The site is deployed through Cloudflare Pages. The dedicated Mintfluences Supaba
 - Accept the Supabase owner invitation and set a password using the invitation email. Enable the configured redirect URL in Supabase Auth if needed.
 - Add a verified email sender and Resend API key to Cloudflare as FROM_EMAIL and RESEND_API_KEY. Set NOTIFY_EMAIL to CustomerService@mintfluences.com. Email delivery is unverified until configured.
 - Add Stripe sandbox secret and webhook signing secret to encrypted Cloudflare bindings and configure the webhook at /api/stripe-webhook. Test before enabling live payments. Live billing requires explicit configuration of STRIPE_LIVE_SECRET and STRIPE_LIVE_ENABLED.
-- The portal currently stores text entries. Private file uploads, invoice document generation, proposal acceptance, and subscription lifecycle management need further implementation and verification.
+- Private file upload and download code is available for assigned projects. Invoice document generation, proposal acceptance and subscription lifecycle management need further implementation and verification.
 - Actual mobile screenshots were not supplied. Device previews frame desktop captures.
 - Review policy copy against the enabled services before launch. No external marketing analytics were added.
