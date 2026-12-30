@@ -1,3 +1,4 @@
+import {projects} from './portfolio-content.mjs';
 export const details = {
  'Custom Website Design':['Business owners planning a distinct, responsive presence','Discovery, page structure, visual design and responsive layouts','Design reviews clarify the direction before development.','Essential Business Website from $999 or Premium Business Website from $2,499','Remnant Cutz'],
  'Website Development':['Businesses launching a new digital presence','Responsive implementation, navigation, forms, testing and deployment','We review the approved design, build the site and test it across screen sizes.','Single-page website or Standard business website','Remnant Cutz'],
@@ -12,7 +13,8 @@ export const details = {
 };
 export function serviceBody(n,t,d,section,link,cta) {
  const [audience,includes,process,price,project]=details[n];
- const slug=project.toLowerCase().replaceAll(' ','-');
+ const example=projects.find(p=>p.name===project);
+ const slug=example?.slug||'';
  const infra=n==='Technical Integrations'||n==='E-commerce Development'||n==='Website Development'||n==='Business Automation'
  ? section('Infrastructure','Connected services','<p>IONOS can manage domain registration while Cloudflare provides DNS and hosting services. GitHub supports version control and deployment workflows. Supabase can provide database and authentication services. Stripe handles payments and EasyPost can connect shipping carriers such as UPS. Availability and external fees depend on the agreed scope.</p>'):'';
  const design=['Custom Website Design','Website Development','Website Redesign','E-commerce Development','Booking Systems','Client Portals'].includes(n);
@@ -28,8 +30,9 @@ export function serviceBody(n,t,d,section,link,cta) {
  +(design?section('Deliverables','What we can build together','<ul>'+deliverables[n].map(x=>'<li>'+x+'</li>').join('')+'</ul><h3>Available to include</h3><p>Copywriting, additional pages, booking, e-commerce, custom dashboards, analytics, automation, integrations and ongoing maintenance can be scoped in your proposal. Third-party fees and advanced functionality are quoted separately.</p>'):'')
  +section('Delivery','How the work progresses','<p>'+process+'</p><p>We confirm responsibilities, deliverables and review milestones in your proposal.</p>')
  +infra+section('Investment','Applicable packages','<p>'+price+'. Final pricing depends on scope and integrations.</p>'+link('/pricing/','View pricing →'))
- +section('Related work','Project example','<p>'+link('/portfolio/'+slug+'/',project+' case study →')+'</p>')
+ +section('Related work','Project example',`<a class="service-example" href="/portfolio/${slug}/"><img src="/media/${example.dir}/hero.webp" alt="${project} website preview" loading="lazy" width="480" height="270"><span><small>${example.type}</small><strong>${project}</strong><span class="text-link">View case study →</span></span></a>`)
  +section('Questions','Frequently asked questions','<details class="faq"><summary>Are third-party fees included?</summary><p>External subscriptions, hosting and processing fees are separate unless included in your proposal.</p></details><details class="faq"><summary>How do we begin?</summary><p>Share your requirements in the project inquiry. We will review the scope before proposing deliverables and timing.</p></details>')
  +section('Next steps','Start your project',`<p>Choose your starting scope and see a priced estimate, or request a consultation to discuss your requirements.</p><div class="actions">`+link('/estimate/?service='+encodeURIComponent(n),'Build a priced project','btn')+link('/contact/?service='+encodeURIComponent(n)+'#consultation','Request a consultation','btn outline')+'</div>');
 }
+
 
