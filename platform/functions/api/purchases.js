@@ -42,9 +42,10 @@ export async function onRequestPost({request,env:e}){
    await mail(e,e.NOTIFY_EMAIL,'New custom project estimate','Review the requested scope in the owner dashboard. Order '+o.id+' · '+scope);
    return reply({success:true,total:estimate(d.features)},201);
   }
-  if(['proposal','charge'].includes(d.action)){
+  if(['proposal','charge','consultationOrder'].includes(d.action)){
    if(!await owner(request,e))return reply({error:'Owner access required.'},401);
-   const kind=d.action==='proposal'?'Proposal':d.kind;
+   const kind=['proposal','consultationOrder'].includes(d.action)?'Proposal':d.kind;
+   if(d.action==='consultationOrder'&&(d.confirmed!==true||typeof d.contactName!=='string'||!d.contactName.trim()||d.contactName.length>120||typeof d.phone!=='string'||!/^\+?[\d\s().-]{7,25}$/.test(d.phone)||typeof d.timeline!=='string'||!d.timeline.trim()||d.timeline.length>500))return reply({error:'Confirm acceptance and provide contact and timeline details.'},400);
    if(!['Proposal','Balance','Invoice','Maintenance'].includes(kind)||!email(d.email)||typeof d.title!=='string'||!d.title.trim()||d.title.length>160||typeof d.scope!=='string'||!d.scope.trim()||d.scope.length>5000||!Number.isSafeInteger(d.total)||d.total<100||d.total>100000000||!uuid.test(d.requestKey||''))return reply({error:'Invalid proposal or payment details.'},400);
    let parent=null;
    if(kind==='Balance'){
@@ -56,7 +57,7 @@ export async function onRequestPost({request,env:e}){
    }
    const total=parent?Number(parent.total_cents)-Math.ceil(Number(parent.total_cents)/2):d.total;
    let o=await get('request_key=eq.'+d.requestKey);
-   if(!o)o=await insert({request_key:d.requestKey,email:d.email,business:String(d.business||d.title).slice(0,160),title:d.title.trim(),scope:d.scope.trim(),total_cents:total,kind,agreement_version:version,parent_id:parent?.id||null,project_id:parent?.project_id||null});
+   if(!o)o=await insert({request_key:d.requestKey,email:d.email,business:String(d.business||d.title).slice(0,160),title:d.title.trim(),scope:d.scope.trim()+(d.action==='consultationOrder'?' | Timeline: '+d.timeline:''),total_cents:total,kind,agreement_version:version,parent_id:parent?.id||null,project_id:parent?.project_id||null,...(d.action==='consultationOrder'?{contact_name:d.contactName.trim(),phone:d.phone}:{})});
    const url=origin+'/purchase/?token='+o.access_token;
    const sent=await mail(e,o.email,'Mintfluences proposal and payment approval','Review and approve your '+kind.toLowerCase()+': '+url,'purchase-link-'+o.id);
    return reply({success:true,url,emailSent:sent,id:o.id});
