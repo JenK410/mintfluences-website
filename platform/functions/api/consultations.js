@@ -97,14 +97,14 @@ export async function onRequestPost({request,env:e}){
    if(!Number.isFinite(at)||at<Date.now()+3600000||at>Date.now()+90*86400000||d.feeConsent!==true)return reply({error:'Select a future time and acknowledge the $100 fee.'},400);
    const parts=Object.fromEntries(new Intl.DateTimeFormat('en-US',{timeZone:'America/Chicago',weekday:'short',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date(at)).map(x=>[x.type,x.value]));
    if(!['Sat','Sun'].includes(parts.weekday)&&Number(parts.hour)>=10&&Number(parts.hour)<18)return reply({error:'Choose a time outside regular hours.'},400);
-   const r=await fetch(base+'after_hours_requests',{method:'POST',headers,body:JSON.stringify({name:d.name.trim(),email:d.email.trim(),phone:d.phone,preferred_at:new Date(at).toISOString()})});
+    const r=await fetch(base+'after_hours_requests',{method:'POST',headers,body:JSON.stringify({name:d.name.trim(),email:d.email.trim(),phone:d.phone,preferred_at:new Date(at).toISOString(),service:String(d.service||'').slice(0,120)})});
    return reply({success:r.ok},r.ok?201:503);
   }
   const slot=await fetch(base+'consultation_slots?id=eq.'+d.slot+'&enabled=eq.true&starts_at=gt.'+encodeURIComponent(new Date().toISOString()),{headers});
   if(!slot.ok||!(await slot.json()).length)return reply({error:'Time unavailable.'},409);
-  const r=await fetch(base+'consultations',{method:'POST',headers,body:JSON.stringify({slot_id:d.slot,name:d.name.trim(),email:d.email.trim(),phone:d.phone})});
+   const r=await fetch(base+'consultations',{method:'POST',headers,body:JSON.stringify({slot_id:d.slot,name:d.name.trim(),email:d.email.trim(),phone:d.phone,service:String(d.service||'').slice(0,120)})});
   if(!r.ok)return reply({error:'Time already requested. Choose another.'},409);
-  await Promise.all([notify(e,e.NOTIFY_EMAIL,'New consultation request','A new consultation request is ready for review.'),notify(e,d.email,'Consultation request received','Your request is pending confirmation from Mintfluences.')]);
+   await Promise.all([notify(e,e.NOTIFY_EMAIL,'New consultation request','A new consultation request is ready for review. Topic: '+String(d.service||'General').slice(0,120)),notify(e,d.email,'Consultation request received','Your request is pending confirmation from Mintfluences.')]);
   return reply({success:true},201);
  }catch{return reply({error:'Scheduling unavailable.'},503)}
 }

@@ -3,12 +3,30 @@ import {agreement,version} from './agreement.js';
 const f=document.querySelector('#estimate'),list=f.querySelector('[data-features]'),total=f.querySelector('[data-total]'),status=f.querySelector('[data-status]'),button=f.querySelector('button');
 const selected=()=>[...f.querySelectorAll('[name=feature]:checked')].map(i=>i.value);
 const money=n=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(n/100);
+const presets={
+ 'Custom Website Design':['standard'],
+ 'Website Development':['single'],
+ 'Website Redesign':['premium'],
+ 'E-commerce Development':['store'],
+ 'Booking Systems':['booking-site'],
+ 'Client Portals':['portal'],
+ 'Business Automation':['automation'],
+ 'Website Maintenance':[],
+ 'Technical Integrations':[],
+ 'SEO Foundations':['advanced-seo']
+};
+const service=new URLSearchParams(location.search).get('service');
+const preset=Object.hasOwn(presets,service)?presets[service]:[];
+if(Object.hasOwn(presets,service)){
+ const heading=document.createElement('p');heading.textContent='Starting scope: '+service+'. Adjust the selections to match your project.';list.before(heading);
+}
+const consult=document.createElement('a');consult.className='btn outline';consult.textContent='Send a consultation inquiry';consult.href='/contact/'+(Object.hasOwn(presets,service)?'?service='+encodeURIComponent(service):'')+'#consultation';f.before(consult);
 for(const [id,name,cents,description] of features){
  const label=document.createElement('label'),input=document.createElement('input'),detail=document.createElement('small');
- label.className='check';input.type='checkbox';input.name='feature';input.value=id;label.append(input,document.createTextNode(name+' · '+money(cents)+' '));detail.textContent=description;label.append(detail);list.append(label);
+ label.className='check';input.type='checkbox';input.name='feature';input.value=id;input.checked=preset.includes(id);label.append(input,document.createTextNode(name+' · '+(id==='rush'?'Quoted +30%':money(cents))+' '));detail.textContent=description;label.append(detail);list.append(label);
 }
 function update(){const amount=estimate(selected());total.textContent='Scope value '+money(amount)+' · 50% deposit '+money(Math.ceil(amount/2))+' · Balance '+money(Math.floor(amount/2))+'. Complex scopes require final proposal approval.'}
-f.onchange=()=>{update();direct.disabled=selected().some(id=>reviewOnly.has(id))};update();
+f.onchange=()=>{update();direct.disabled=selected().some(id=>reviewOnly.has(id))||!selected().some(id=>id==='single')};update();
 let token='';
 const requestKey=crypto.randomUUID();
 try{
@@ -25,4 +43,4 @@ const contract=document.createElement('label');contract.className='check';contra
 const terms=document.createElement('p');terms.textContent=agreement;terms.style.whiteSpace='pre-line';
 const direct=document.createElement('button');direct.type='submit';direct.value='direct';direct.textContent='Accept contract and pay 50% deposit';
 const signLabel=document.createElement('label'),sign=document.createElement('input');sign.name='signer';sign.placeholder='Full legal name';sign.maxLength=120;sign.minLength=2;signLabel.append(document.createTextNode('Electronic signature for direct checkout'),sign);
-button.before(terms,contract,signLabel);button.after(direct);
+button.before(terms,contract,signLabel);button.after(direct);f.onchange();

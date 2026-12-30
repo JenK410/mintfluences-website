@@ -2,6 +2,12 @@
  const root=document.querySelector('#consultation');
  if(!root)return;
  const status=root.querySelector('[role=status]'), select=root.querySelector('select'), form=root.querySelector('form');
+ const service=new URLSearchParams(location.search).get('service');
+ const allowed=['Custom Website Design','Website Development','Website Redesign','E-commerce Development','Booking Systems','Client Portals','Business Automation','Website Maintenance','Technical Integrations','SEO Foundations'];
+ if(allowed.includes(service)){
+  const context=document.createElement('p');context.textContent='Consultation topic: '+service;root.prepend(context);
+  for(const f of [form]){const input=document.createElement('input');input.type='hidden';input.name='service';input.value=service;f.append(input)}
+ }
  const phone=document.createElement('label');phone.textContent='Phone number';const input=document.createElement('input');input.name='phone';input.type='tel';input.required=true;input.maxLength=26;input.autocomplete='tel';phone.append(input);form.querySelector('select').closest('label').before(phone);
  let widget;
  async function load(){
@@ -21,6 +27,7 @@
  after.hidden=true;
  after.innerHTML='<h3>Request an after-hours consultation</h3><p>Outside Monday–Friday, 10 AM–6 PM Central. A $100 consultation fee applies. Requests require confirmation.</p><label>Full name<input name="name" required maxlength="120"></label><label>Email<input name="email" type="email" required maxlength="254"></label><label>Preferred date and time (your local time)<input name="preferredAt" type="datetime-local" required></label><label class="check"><input name="feeConsent" type="checkbox" required> I understand the $100 fee applies if confirmed.</label><div data-after-widget></div><button>Request after-hours consultation</button>';
  root.append(after);
+ if(allowed.includes(service)){const i=document.createElement('input');i.type='hidden';i.name='service';i.value=service;after.append(i)}
  const afterPhone=phone.cloneNode(true);after.querySelector('[name=email]').closest('label').after(afterPhone);
  let afterWidget;
  const toggle=document.createElement('button');toggle.type='button';toggle.textContent='Request after-hours · $100';root.append(toggle);
