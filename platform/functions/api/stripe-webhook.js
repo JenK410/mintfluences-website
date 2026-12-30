@@ -8,7 +8,7 @@ export async function onRequestPost({request,env}){
  const expected=hex(await crypto.subtle.sign('HMAC',key,new TextEncoder().encode(t+'.'+raw)));
  if(!parts.some(([k,v])=>k==='v1'&&v&&equal(v,expected)))return new Response('Invalid signature',{status:400});
  try{
-  const event=JSON.parse(raw);if(event.livemode||!['checkout.session.completed','checkout.session.async_payment_succeeded'].includes(event.type))return new Response('Ignored');
+  const event=JSON.parse(raw);if(Boolean(event.livemode)!==Boolean(env.STRIPE_LIVE_ENABLED==='true')||!['checkout.session.completed','checkout.session.async_payment_succeeded'].includes(event.type))return new Response('Ignored');
   const s=event.data.object,id=s.metadata?.request_id;if(s.payment_status!=='paid'||s.currency!=='usd'||!Number.isSafeInteger(s.amount_total)||!/^[0-9a-f-]{36}$/i.test(id))return new Response('Ignored');
   const headers={apikey:env.SUPABASE_SERVICE_KEY,Authorization:'Bearer '+env.SUPABASE_SERVICE_KEY,'Content-Type':'application/json'};
   // Conditional update makes retries safe; amount and currency must match the stored quote.

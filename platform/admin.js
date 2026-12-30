@@ -2,7 +2,7 @@ const form=document.querySelector('#login'),status=document.querySelector('#auth
 let token;
 if(form)form.onsubmit=async e=>{e.preventDefault();status.textContent='Signing in…';try{const r=await fetch('/api/session',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.fromEntries(new FormData(form)))});const j=await r.json();if(!r.ok)throw Error(j.error);token=j.token;form.hidden=true;status.textContent='Signed in as owner.';await refresh()}catch(err){status.textContent=err.message||'Sign in failed.'}};
 async function api(data){const r=await fetch('/api/leads',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify(data)});const j=await r.json();if(!r.ok)throw Error(j.error);return j}
-async function refresh(){try{const {leads}=await api({action:'list'});panel.replaceChildren();const h=document.createElement('h2');h.textContent='Lead inbox · '+leads.length;panel.append(h);mountPortfolio();
+async function refresh(){try{const {leads}=await api({action:'list'});panel.replaceChildren();const h=document.createElement('h2');h.textContent='Lead inbox · '+leads.length;panel.append(h);mountPortfolio();mountConsultations();
 const logout=document.createElement('button');logout.textContent='Sign out';logout.onclick=()=>{token=undefined;panel.replaceChildren();form.hidden=false;status.textContent='Signed out.'};panel.append(logout);
 for(const lead of leads){const row=document.createElement('article');row.className='admin-row';const h=document.createElement('h3');h.textContent=lead.business+' · '+lead.name;row.append(h);const p=document.createElement('p');p.textContent=[lead.email,lead.projects.join(', '),lead.budget,new Date(lead.created_at).toLocaleDateString(),lead.objectives].join(' | ');row.append(p);const select=document.createElement('select');select.setAttribute('aria-label','Lead status');for(const s of ['New','Contacted','Qualified','Consultation scheduled','Proposal sent','Negotiation','Won','Lost','Follow-up required']){const o=new Option(s,s);select.add(o)}select.value=lead.status;select.onchange=async()=>{try{await api({action:'update',id:lead.id,status:select.value});status.textContent='Lead updated.'}catch{status.textContent='Update failed.';select.value=lead.status}};row.append(select);const pay=document.createElement('button');pay.textContent='Create test deposit checkout';pay.onclick=async()=>{const amount=prompt('Approved total quote in USD (test checkout only):');if(!amount)return;try{const r=await fetch('/api/deposit',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({leadId:lead.id,quoteCents:Math.round(Number(amount)*100)})});const j=await r.json();if(!r.ok)throw Error(j.error);const a=document.createElement('a');a.href=j.url;a.textContent='Open Stripe test checkout';a.target='_blank';a.rel='noopener';row.append(a)}catch(e){status.textContent=e.message}};row.append(pay);panel.append(row)}}catch(err){status.textContent=err.message}}
 
@@ -32,4 +32,34 @@ function mountPortfolio(){
  }
  upload.onsubmit=async e=>{e.preventDefault();const data=new FormData(upload);data.set('project',project.value);try{await call(data);upload.reset();status.textContent='Media published.';await load()}catch(err){status.textContent=err.message}};
  project.onchange=load;area.append(title,project,upload,body);panel.append(area);load();
+}
+
+function mountConsultations(){
+ const area=document.createElement('section'),title=document.createElement('h2'),form=document.createElement('form'),list=document.createElement('div');
+ title.textContent='Consultations';
+ form.innerHTML='<label>Start (local time)<input type="datetime-local" name="start" required></label><label>End (local time)<input type="datetime-local" name="end" required></label><button>Add availability</button>';
+ async function call(data){
+  const r=await fetch('/api/consultations',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify(data)});
+  const j=await r.json();if(!r.ok)throw Error(j.error);return j;
+ }
+ async function load(){
+  try{
+   const data=await call({action:'list'});list.replaceChildren();
+   for(const slot of data.slots.filter(s=>s.enabled&&Date.parse(s.starts_at)>Date.now())){
+    const row=document.createElement('p');row.textContent=new Date(slot.starts_at).toLocaleString()+' ';
+    const b=document.createElement('button');b.textContent='Disable time';b.onclick=async()=>{try{await call({action:'disable',id:slot.id});await load()}catch(e){status.textContent=e.message}};row.append(b);list.append(row);
+   }
+   for(const req of data.requests){
+    const row=document.createElement('p'),slot=data.slots.find(s=>s.id===req.slot_id);
+    row.textContent=[req.name,req.email,req.status,slot?new Date(slot.starts_at).toLocaleString():''].join(' · ')+' ';
+    if(req.status==='Pending')for(const decision of ['Confirmed','Declined']){
+     const b=document.createElement('button');b.textContent=decision==='Confirmed'?'Confirm':'Decline';
+     b.onclick=async()=>{try{await call({action:'status',id:req.id,status:decision});await load()}catch(e){status.textContent=e.message}};row.append(b);
+    }
+    list.append(row);
+   }
+  }catch(e){list.textContent=e.message}
+ }
+ form.onsubmit=async e=>{e.preventDefault();const f=new FormData(form);try{await call({action:'slot',start:new Date(f.get('start')).toISOString(),end:new Date(f.get('end')).toISOString()});form.reset();await load()}catch(err){status.textContent=err.message}};
+ area.append(title,form,list);panel.append(area);load();
 }

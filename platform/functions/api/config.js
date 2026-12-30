@@ -1,1 +1,1 @@
-export function onRequestGet({env}){return Response.json({turnstileSiteKey:env.TURNSTILE_SITE_KEY||''},{headers:{'Cache-Control':'no-store'}})}
+export function onRequestGet({env}){return Response.json({turnstileSiteKey:env.TURNSTILE_SITE_KEY||'',supabaseUrl:env.SUPABASE_URL||'',supabaseAnonKey:env.SUPABASE_ANON_KEY||''},{headers:{'Cache-Control':'no-store'}})}

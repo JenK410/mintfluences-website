@@ -1,7 +1,9 @@
 // Owner creates a test-mode checkout for a quoted amount; live mode is intentionally disabled.
 export async function onRequestPost({request,env}){
  const fail=(error,status=400)=>Response.json({error},{status,headers:{'Cache-Control':'no-store'}});
- if(!env.STRIPE_TEST_SECRET||!env.STRIPE_TEST_SECRET.startsWith('sk_test_')||!env.OWNER_USER_ID||!env.SUPABASE_URL||!env.SUPABASE_ANON_KEY||!env.SUPABASE_SERVICE_KEY)return fail('Test payments are not configured.',503);
+ const live=env.STRIPE_LIVE_ENABLED==='true';
+ const secret=live?env.STRIPE_LIVE_SECRET:env.STRIPE_TEST_SECRET;
+ if(!secret||!secret.startsWith(live?'sk_live_':'sk_test_')||!env.OWNER_USER_ID||!env.SUPABASE_URL||!env.SUPABASE_ANON_KEY||!env.SUPABASE_SERVICE_KEY)return fail('Payments are not configured.',503);
  if(request.headers.get('Origin')!==new URL(request.url).origin)return fail('Access denied.',403);
  try{
   const token=request.headers.get('Authorization')||'';
@@ -18,7 +20,8 @@ export async function onRequestPost({request,env}){
   if(!saved.ok)return fail('Unable to prepare payment.',503);
   const origin=new URL(request.url).origin;
   const body=new URLSearchParams({mode:'payment',success_url:origin+'/payment-return/',cancel_url:origin+'/owner/',client_reference_id:id,'metadata[request_id]':id,'line_items[0][price_data][currency]':'usd','line_items[0][price_data][unit_amount]':String(quoteCents/2),'line_items[0][price_data][product_data][name]':'Mintfluences project deposit (test)','line_items[0][quantity]':'1'});
-  const checkout=await fetch('https://api.stripe.com/v1/checkout/sessions',{method:'POST',headers:{Authorization:'Bearer '+env.STRIPE_TEST_SECRET,'Idempotency-Key':id},body});
+  if(live)body.set('line_items[0][price_data][product_data][name]','Mintfluences project deposit');
+  const checkout=await fetch('https://api.stripe.com/v1/checkout/sessions',{method:'POST',headers:{Authorization:'Bearer '+secret,'Idempotency-Key':id},body});
   if(!checkout.ok)return fail('Checkout could not be created.',503);
   const session=await checkout.json();return Response.json({url:session.url},{headers:{'Cache-Control':'no-store'}});
  }catch{return fail('Checkout could not be created.',503)}
