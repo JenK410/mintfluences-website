@@ -1,6 +1,6 @@
 import {packages,version,agreement,reply,uuid,token,db,base,email,mail,owner,origin,checkout} from '../_lib/purchases.js';
 import {allowed} from '../_lib/rate.js';
-import {features,estimate,reviewOnly,basePackages,carePlans,scopeSelection} from '../../features.js';
+import {features,estimate,reviewOnly,basePackages,carePlans,scopeSelection,detailPrompts,fixedExtras,fixedBases} from '../../features.js';
 export async function onRequestPost({request,env:e}){
  if(!e.SUPABASE_URL||!e.SUPABASE_SERVICE_KEY||request.headers.get('Origin')!==new URL(request.url).origin)return reply({error:'Access denied.'},403);
  if(Number(request.headers.get('Content-Length')||0)>12000)return reply({error:'Request too large.'},413);
@@ -32,12 +32,19 @@ export async function onRequestPost({request,env:e}){
    const inquiryFields=['goals','audience','requirements','aesthetics','content','existing','constraints'];
    if(inquiryFields.some(k=>d[k]!==undefined&&(typeof d[k]!=='string'||d[k].length>1000)))return reply({error:'Check project details.'},400);
    if(d.direct!==true&&(!d.goals?.trim()||!d.requirements?.trim()))return reply({error:'Describe your goals and functional requirements.'},400);
-   const scope=d.features.map(id=>features.find(f=>f[0]===id)[1]).join(', ')+' | Timeline: '+d.timeline+inquiryFields.filter(k=>d[k]?.trim()).map(k=>'\n'+k+': '+d[k].trim()).join('');
+   const featureDetails=[];
+   for(const id of d.features){
+    const value=d['detail_'+id];
+    if(detailPrompts[id]||(!fixedExtras.has(id)&&!fixedBases.has(id))){
+     if(typeof value!=='string'||!value.trim()||value.length>750)return reply({error:'Describe the selected '+features.find(f=>f[0]===id)[1]+' feature.'},400);
+     featureDetails.push(features.find(f=>f[0]===id)[1]+': '+value.trim());
+    }
+   }
+   const scope=d.features.map(id=>features.find(f=>f[0]===id)[1]).join(', ')+' | Timeline: '+d.timeline+inquiryFields.filter(k=>d[k]?.trim()).map(k=>'\n'+k+': '+d[k].trim()).join('')+featureDetails.map(v=>'\n'+v).join('');
    if(d.direct===true&&d.features.filter(id=>basePackages.has(id)).length!==1)return reply({error:'Choose one base package for direct checkout.'},400);
    const direct=d.direct===true;
    if(direct&&(typeof d.signer!=='string'||d.signer.trim().length<2||d.signer.length>120))return reply({error:'A typed signature is required.'},400);
-   if(direct&&(d.accept!==true||d.version!==version||scopeSelection(d.features).custom||d.features.some(id=>reviewOnly.has(id))))return reply({error:'This scope requires an owner-reviewed proposal.'},400);
-   if(!direct&&!scopeSelection(d.features).custom)return reply({error:'This scope is eligible for direct checkout.'},400);
+   if(direct&&(d.accept!==true||d.version!==version||scopeSelection(d.features,d.custom===true||d.custom==='on').custom||d.features.some(id=>reviewOnly.has(id))))return reply({error:'This scope requires an owner-reviewed proposal.'},400);
    if(!uuid.test(d.requestKey||''))return reply({error:'Invalid request.'},400);
    let o=await get('request_key=eq.'+d.requestKey);
    if(!o){try{o=await insert({request_key:d.requestKey,email:d.email,contact_name:d.name,phone:d.phone,business:d.business,title:'Custom project estimate',scope,total_cents:estimate(d.features),kind:'Proposal',status:direct?'Accepted':'Draft',...(direct?{agreement_version:version,accepted_at:new Date().toISOString(),signer_name:d.signer.trim(),signed_agreement:agreement+'\\nScope: '+scope+'\\nTotal USD cents: '+estimate(d.features)}:{})})}catch{o=await get('request_key=eq.'+d.requestKey)}}

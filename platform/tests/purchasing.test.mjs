@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {features,estimate,reviewOnly} from '../features.js';
+import {features,estimate,reviewOnly,scopeSelection} from '../features.js';
 import {agreement,version} from '../agreement.js';
 import {onRequestPost} from '../functions/api/purchases.js';
 test('master prices and deposits',()=>{
@@ -11,4 +11,11 @@ test('master prices and deposits',()=>{
  assert.ok(reviewOnly.has('app'));
 });
 test('agreement includes signature and project terms',()=>{assert.ok(version);for(const s of ['Two consolidated revision','No portion is refundable','Optional monthly maintenance','Electronic signature'])assert.ok(agreement.includes(s))});
+test('fixed scopes allow checkout and custom work requires inquiry',()=>{
+ assert.equal(scopeSelection(['standard','copy']).custom,false);
+ assert.equal(scopeSelection(['single'],true).custom,true);
+ assert.equal(scopeSelection(['store','quiz']).custom,true);
+ assert.equal(scopeSelection(['single','standard']).custom,true);
+ assert.equal(estimate(['advanced-store','accounts','inventory']),349900);
+});
 test('unconfigured purchase endpoint rejects requests',async()=>{const r=await onRequestPost({request:new Request('https://www.mintfluences.com/api/purchases',{method:'POST'}),env:{}});assert.equal(r.status,403)});

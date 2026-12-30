@@ -54,7 +54,10 @@ export const carePlans=[
  ['Advanced',29900,'E-commerce and custom applications','Professional features, payment and API monitoring, priority support and up to 4 hours of support.'],
  ['Dedicated',59900,'Complex platforms','Advanced features, ongoing development, performance optimization and up to 8 hours of support.']
 ];
-export const estimate=ids=>ids.reduce((n,id)=>n+(features.find(f=>f[0]===id)?.[2]||0),0);
+export const estimate=ids=>{
+ const base=ids.find(id=>basePackages.has(id));
+ return ids.reduce((n,id)=>n+((included[base]||[]).includes(id)&&id!==base?0:features.find(f=>f[0]===id)?.[2]||0),0);
+};
 export const basePackages=new Set(features.slice(0,22).map(f=>f[0]));
 export const included={
  single:[],standard:['dns'],professional:['animation','forms'],premium:['animation','forms','database'],
@@ -64,12 +67,35 @@ export const included={
  portal:['auth'],dashboard:['auth'],saas:['auth','database'],membership:['auth','accounts']
 };
 export const customThreshold=2;
-export function scopeSelection(ids){
+export const fixedBases=new Set(['single','standard','professional','store','booking-site']);
+export const fixedExtras=new Set(['copy','revision','page','dns','cloudflare','business-email','forms','animation','advanced-seo','stripe']);
+export const detailPrompts={
+ quiz:'What kind of quiz? Describe questions, answer options, scoring and results.',
+ calculator:'What inputs, formulas and results should the calculator support?',
+ booking:'Describe availability, booking rules, approvals and reminders.',
+ owner:'Describe dashboard users, permissions and management tasks.',
+ auth:'Which sign-in methods and user roles are needed?',
+ api:'Which provider or API should connect, and what data should move?',
+ app:'Describe the main user workflows and business rules.',
+ portal:'Who signs in and what should each user be able to access?',
+ dashboard:'Which data, actions and reports should the dashboard include?',
+ software:'Describe the core workflows, users and integrations.',
+ event:'Describe games or event activities, host controls and audience views.',
+ membership:'Describe membership levels, access and billing rules.',
+ saas:'Describe the first release, users and essential features.',
+ migration:'What platform is the current site on and what needs to move?',
+ rush:'What is the required launch date and what drives it?',
+ subscriptions:'Describe plans, billing intervals and cancellation rules.',
+ shipping:'Which carriers and shipping rules are needed?',
+ seasonal:'Describe the themes and when they should change.'
+};
+export function scopeSelection(ids,requested=false){
  const bases=ids.filter(id=>basePackages.has(id)),base=bases[0];
  const extras=ids.filter(id=>!basePackages.has(id)&&!(included[base]||[]).includes(id));
- return {base,bases,extras,custom:bases.length!==1||base!=='single'||extras.length>customThreshold||extras.some(id=>!['copy','revision'].includes(id))};
+ const custom=requested||bases.length!==1||!fixedBases.has(base)||extras.length>customThreshold||extras.some(id=>!fixedExtras.has(id));
+ return {base,bases,extras,custom};
 }
-export const reviewOnly=new Set(features.filter(f=>basePackages.has(f[0])&&f[0]!=='single').map(f=>f[0]).concat(['rush','api','migration']));
+export const reviewOnly=new Set(features.filter(f=>basePackages.has(f[0])&&!fixedBases.has(f[0])).map(f=>f[0]).concat(['rush','api','migration']));
 export const packages={
  'single-page':{title:'Landing Page',cents:49900,scope:'One responsive page with up to five sections, one contact form, basic SEO and social links. Client supplies approved copy and imagery. Two revision rounds. Hosting, domain and third-party fees excluded.',addons:{copy:{title:'Page copywriting',cents:7500},extra:{title:'Additional revision round',cents:5000}}}
 };

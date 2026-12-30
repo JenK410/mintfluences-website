@@ -1,4 +1,4 @@
-import {features,estimate,reviewOnly,scopeSelection} from './features.js';
+import {features,estimate,reviewOnly,scopeSelection,detailPrompts,fixedExtras} from './features.js';
 import {agreement,version} from './agreement.js';
 import {signatureFields} from './agreement-dialog.js';
 const f=document.querySelector('#estimate'),list=f.querySelector('[data-features]'),total=f.querySelector('[data-total]'),status=f.querySelector('[data-status]'),button=f.querySelector('button');
@@ -22,19 +22,25 @@ if(Object.hasOwn(presets,service)){
  const heading=document.createElement('p');heading.textContent='Starting scope: '+service+'. Adjust the selections to match your project.';list.before(heading);
 }
 const consult=document.createElement('a');consult.className='btn outline';consult.textContent='Send a consultation inquiry';consult.href='/contact/'+(Object.hasOwn(presets,service)?'?service='+encodeURIComponent(service):'')+'#consultation';f.before(consult);
+const detailFields=new Map();
 for(const [id,name,cents,description] of features){
  const label=document.createElement('label'),input=document.createElement('input'),detail=document.createElement('small');
  label.className='check';input.type='checkbox';input.name='feature';input.value=id;input.checked=preset.includes(id);label.append(input,document.createTextNode(name+' · '+(id==='rush'?'Quoted +30%':money(cents))+' '));detail.textContent=description;label.append(detail);list.append(label);
+ if(detailPrompts[id]||(!fixedExtras.has(id)&&!['single','standard','professional','store','booking-site'].includes(id))){
+  const wrap=document.createElement('label'),area=document.createElement('textarea');wrap.textContent=name+' details';area.name='detail_'+id;area.maxLength=750;area.placeholder=detailPrompts[id]||'Describe the specific features, users and workflows needed.';wrap.append(area);label.after(wrap);detailFields.set(id,{wrap,area});
+ }
 }
 function update(){const amount=estimate(selected());total.textContent='Scope value '+money(amount)+' · 50% deposit '+money(Math.ceil(amount/2))+' · Balance '+money(Math.floor(amount/2))+'. Complex scopes require final proposal approval.'}
 function refreshActions(){
- update();const scope=scopeSelection(selected());
- const eligible=scope.base==='single'&&!scope.custom&&!selected().some(id=>reviewOnly.has(id))&&selected().every(id=>['single','copy','revision'].includes(id));
+ update();const ids=selected(),scope=scopeSelection(ids,customChoice.checked);
+ const eligible=!scope.custom;
+ for(const [id,{wrap,area}] of detailFields){wrap.hidden=!ids.includes(id);area.disabled=wrap.hidden;area.required=!wrap.hidden}
  button.hidden=!scope.custom;button.disabled=!verified||!selected().length;
+ direct.hidden=false;
  inquiryDetails.hidden=!scope.custom;for(const field of inquiryDetails.querySelectorAll('textarea,input,select'))field.disabled=!scope.custom;
  sig.box.hidden=!eligible;
  direct.disabled=!eligible||!sig.check.checked||sig.sign.value.trim().length<2||!verified;
- explanation.textContent=eligible?'Review and sign to pay the 50% deposit.':scope.custom?'More than two extras, multiple packages, or quote-only features require a custom proposal.':'This scope requires owner review before payment.';
+ explanation.textContent=eligible?'Review and sign to pay the 50% deposit. You may also request a custom proposal.':'Custom features or a complex scope require an inquiry before payment.';
 }
 let verified=false;
 const inquiryDetails=document.createElement('fieldset');inquiryDetails.innerHTML='<legend>Custom project inquiry</legend><p>Share the details below so Mintfluences can prepare a tailored proposal. No payment is collected now.</p>';
@@ -64,6 +70,7 @@ f.onsubmit=async e=>{e.preventDefault();if(!selected().length){status.textConten
  catch(err){status.textContent=err.message}finally{window.turnstile?.reset();token='';verified=false;refreshActions()}
 };
 const sig=signatureFields();
+const customLabel=document.createElement('label'),customChoice=document.createElement('input');customChoice.type='checkbox';customChoice.name='custom';customLabel.className='check';customLabel.append(customChoice,document.createTextNode(' Request a custom proposal instead'));list.before(customLabel);
 const direct=document.createElement('button');direct.type='submit';direct.value='direct';direct.textContent='Accept contract and pay 50% deposit';
 const explanation=document.createElement('p');explanation.setAttribute('aria-live','polite');
 button.textContent='Send custom project inquiry';button.before(sig.box,explanation);button.after(direct);f.addEventListener('input',refreshActions);refreshActions();
