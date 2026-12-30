@@ -2,6 +2,13 @@ import {features,estimate,reviewOnly,scopeSelection,detailPrompts,fixedExtras} f
 import {agreement,version} from './agreement.js';
 import {signatureFields} from './agreement-dialog.js';
 const f=document.querySelector('#estimate'),list=f.querySelector('[data-features]'),total=f.querySelector('[data-total]'),status=f.querySelector('[data-status]'),button=f.querySelector('button');
+const contactFields=[...f.children].filter(el=>el.tagName==='LABEL'&&el.querySelector('input')&&!el.querySelector('[type=checkbox]'));
+const contactGroup=document.createElement('fieldset'),contactLegend=document.createElement('legend'),contactGrid=document.createElement('div');
+contactGroup.className='builder-contact';contactLegend.textContent='01 · Contact information';contactGrid.className='contact-grid';contactGroup.append(contactLegend,contactGrid);
+contactFields[0]?.before(contactGroup);contactGrid.append(...contactFields);
+list.closest('fieldset').querySelector('legend').textContent='02 · Project scope';
+const nextHeading=document.createElement('h3');nextHeading.textContent='03 · Timeline and approval';f.querySelector('[name=timeline]').closest('label').before(nextHeading);
+f.addEventListener('invalid',e=>{const group=e.target.closest('details');if(group)group.open=true},true);
 const selected=()=>[...f.querySelectorAll('[name=feature]:checked')].map(i=>i.value);
 const money=n=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(n/100);
 const presets={
@@ -23,9 +30,20 @@ if(Object.hasOwn(presets,service)){
 }
 const consult=document.createElement('a');consult.className='btn outline';consult.textContent='Send a consultation inquiry';consult.href='/contact/'+(Object.hasOwn(presets,service)?'?service='+encodeURIComponent(service):'')+'#consultation';f.before(consult);
 const detailFields=new Map();
+const groups=[
+ ['Website packages',0,5],['E-commerce packages',5,9],['Booking systems',9,13],
+ ['Custom applications',13,22],['Features and integrations',22,40],['Additional services',40,features.length]
+];
+const groupBodies=groups.map(([title,start,end],index)=>{
+ const section=document.createElement('details');section.className='builder-group';section.open=index===0||features.slice(start,end).some(f=>preset.includes(f[0]));
+ const summary=document.createElement('summary'),name=document.createElement('span'),count=document.createElement('small'),body=document.createElement('div');
+ name.textContent=title;count.dataset.count='';summary.append(name,count);body.className='builder-options';section.append(summary,body);list.append(section);
+ return {start,end,body,section,count};
+});
 for(const [id,name,cents,description] of features){
- const label=document.createElement('label'),input=document.createElement('input'),detail=document.createElement('small');
- label.className='check';input.type='checkbox';input.name='feature';input.value=id;input.checked=preset.includes(id);label.append(input,document.createTextNode(name+' · '+(id==='rush'?'Quoted +30%':money(cents))+' '));detail.textContent=description;label.append(detail);list.append(label);
+ const label=document.createElement('label'),input=document.createElement('input'),detail=document.createElement('small'),copy=document.createElement('span'),title=document.createElement('strong'),price=document.createElement('span');
+ label.className='builder-option';input.type='checkbox';input.name='feature';input.value=id;input.checked=preset.includes(id);title.textContent=name;price.className='option-price';price.textContent=id==='rush'?'Quoted +30%':money(cents);detail.textContent=description;copy.append(title,detail);label.append(input,copy,price);
+ const index=features.findIndex(x=>x[0]===id),group=groupBodies.find(g=>index>=g.start&&index<g.end)||groupBodies.at(-1);group.body.append(label);
  if(detailPrompts[id]||(!fixedExtras.has(id)&&!['single','standard','professional','store','booking-site'].includes(id))){
   const wrap=document.createElement('label'),area=document.createElement('textarea');wrap.textContent=name+' details';area.name='detail_'+id;area.maxLength=750;area.placeholder=detailPrompts[id]||'Describe the specific features, users and workflows needed.';wrap.append(area);label.after(wrap);detailFields.set(id,{wrap,area});
  }
@@ -33,6 +51,7 @@ for(const [id,name,cents,description] of features){
 function update(){const amount=estimate(selected());total.textContent='Scope value '+money(amount)+' · 50% deposit '+money(Math.ceil(amount/2))+' · Balance '+money(Math.floor(amount/2))+'. Complex scopes require final proposal approval.'}
 function refreshActions(){
  update();const ids=selected(),scope=scopeSelection(ids,customChoice.checked);
+ for(const g of groupBodies){const n=features.slice(g.start,g.end).filter(x=>ids.includes(x[0])).length;g.count.textContent=n?n+' selected':'Browse';g.section.classList.toggle('has-selection',n>0)}
  const eligible=!scope.custom;
  for(const [id,{wrap,area}] of detailFields){wrap.hidden=!ids.includes(id);area.disabled=wrap.hidden;area.required=!wrap.hidden}
  button.hidden=!scope.custom;button.disabled=!verified||!selected().length;
