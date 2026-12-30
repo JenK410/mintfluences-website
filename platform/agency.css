@@ -117,3 +117,9 @@ body{line-height:1.6}
 .service-detail .faq{padding:10px 0}
 .service-detail .actions{margin:10px 0;gap:10px}
 @media(max-width:650px){.service-detail .section{padding-top:16px;padding-bottom:16px}.service-detail .intro{padding-top:22px;padding-bottom:14px}}
+
+/* Footer logo framing */
+footer .footer-owner-logo{border:1px solid rgba(255,255,255,.8);padding:10px 14px;border-radius:3px}
+footer .footer-owner-logo:focus-visible{outline:2px solid #fff;outline-offset:4px}
+footer .footer-owner-logo{background:#F5F4F0;color:#253A35;border-color:#fff}
+footer .footer-owner-logo small{font-weight:650;letter-spacing:.1em}
