@@ -123,3 +123,15 @@ footer .footer-owner-logo{border:1px solid rgba(255,255,255,.8);padding:10px 14p
 footer .footer-owner-logo:focus-visible{outline:2px solid #fff;outline-offset:4px}
 footer .footer-owner-logo{background:#F5F4F0;color:#253A35;border-color:#fff}
 footer .footer-owner-logo small{font-weight:650;letter-spacing:.1em}
+
+/* Ivory footer navigation, separated from the green closing section */
+footer{background:#F5F4F0;color:#253A35;padding:28px 0;border-top:1px solid #D5D5D0}
+footer .foot{display:grid;grid-template-columns:minmax(230px,1fr) auto;align-items:center;gap:24px}
+footer .foot>div{display:flex;flex-direction:column;align-items:flex-start;gap:10px}
+footer .footer-owner-logo{background:transparent;border:0;padding:0;color:#253A35}
+footer .foot>div>a:not(.footer-owner-logo){font-size:14px;overflow-wrap:anywhere}
+footer .foot nav{display:flex;justify-content:flex-end;align-items:center;gap:10px 20px;flex-wrap:wrap;margin:0}
+footer .foot nav a{font-size:14px;text-decoration:none}
+footer .foot nav a:hover{text-decoration:underline}
+@media(max-width:850px){footer .foot{grid-template-columns:1fr;gap:18px}footer .foot nav{justify-content:flex-start}}
+@media(max-width:650px){footer{padding:22px 0}footer .foot nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 12px}}
