@@ -36,7 +36,7 @@
     fetch('/api/homepage-visual').then(r=>r.json()).then(v=>{portrait=v;if(v.available&&preview.querySelector('[data-preview-fallback]').hidden===false)applyPortrait()}).catch(()=>{});
     function applyPortrait(){if(!portrait?.available)return;const image=preview.querySelector('[data-preview-fallback] img');image.src='/api/homepage-visual?image=1&v='+Date.now();image.alt=portrait.alt||'Mintfluences founder portrait';image.classList.add('founder-portrait')}
     function showFallback(){
-      const f=preview.querySelector('[data-preview-fallback]');f.querySelector('.eyebrow').textContent='Digital solutions';f.querySelector('p:not(.eyebrow)').textContent='Websites, commerce and connected business systems.';f.querySelector('a').textContent='Explore our services →';f.querySelector('a').href='/services/';
+      const f=preview.querySelector('[data-preview-fallback]');f.querySelector('.eyebrow').textContent='Meet the founder';f.querySelector('p:not(.eyebrow)').textContent='Jennifer Kolar · Mintfluences';f.querySelector('a').textContent='Explore our services →';f.querySelector('a').href='/services/';
       preview.querySelector('[data-preview-fallback]').hidden=false;
       for(const el of preview.querySelectorAll('.preview-head,.device-controls,.preview-stage,[data-preview-label],[data-preview-link]'))el.hidden=true;
     }
@@ -91,6 +91,7 @@
   });
   dialog.addEventListener('close', () => opener?.focus());
 })();
+
 
 
 

@@ -8,7 +8,7 @@ const root=process.cwd(), out=path.join(root,'dist');
 fs.rmSync(out,{recursive:true,force:true});fs.mkdirSync(out,{recursive:true});
 const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 function write(p,s){const f=path.join(out,p);fs.mkdirSync(path.dirname(f),{recursive:true});fs.writeFileSync(f,s)}
-for(const f of ['mintfluences-logo-transparent.png','favicon.svg','agency.css','inquiry.js','admin.js','header-texture.jpg','service-concept.svg','concept.html','portfolio.js','portfolio.css','brand-mark.png','brand-wordmark.png','consultation.js','workspace.js','purchase.js','features.js','estimate.js','agreement.js','agreement-dialog.js','project-terms.js','auth-route.js','owner-password.js','digital-foundation.svg','portfolio-project.js','portfolio-list.js'])fs.copyFileSync(f,path.join(out,f));
+for(const f of ['mintfluences-logo-transparent.png','favicon.svg','agency.css','inquiry.js','admin.js','header-texture.jpg','service-concept.svg','concept.html','portfolio.js','portfolio.css','brand-mark.png','brand-wordmark.png','consultation.js','workspace.js','purchase.js','features.js','estimate.js','agreement.js','agreement-dialog.js','project-terms.js','auth-route.js','owner-password.js','digital-foundation.svg','portfolio-project.js','portfolio-list.js','founder-portrait.png'])fs.copyFileSync(f,path.join(out,f));
 fs.cpSync('media',path.join(out,'media'),{recursive:true});
 const services=[
  ['Custom Website Design','A distinct digital home','Define a visual direction, page structure and responsive experience around your customers and offers.'],
@@ -48,7 +48,7 @@ section('Business outcomes','Build around your operations',`<div class="split"><
  section('Investment','Transparent starting prices','<p>Landing pages start at $499. Website, commerce and business systems are quoted to your approved scope.</p>'+link('/pricing/','See pricing and care plans →'))+
 section('Industries','Built around your business',link('/industries/','Explore industries →','btn outline'))+
 section('Process','From discovery to launch',`<ol class="steps"><li>Discovery and scope</li><li>Structure and design</li><li>Development and review</li><li>Approval, handoff and care</li></ol>`)+
-section('Website care','Support after launch',care)+section('Questions','Frequently asked questions',faqHtml)+close+`<script src="/portfolio.js?v=10" defer></script>`;
+section('Website care','Support after launch',care)+section('Questions','Frequently asked questions',faqHtml)+close+`<script src="/portfolio.js?v=11" defer></script>`;
 write('index.html',page('/','Exceptional Websites. Built for Business.','Custom websites, e-commerce, cloud infrastructure and integrated business systems from Mintfluences.',home.replace('Professional websites starting at $350.','Landing pages starting at $499.').replace('Mintfluences creates custom websites, digital experiences and business automation systems designed to help ambitious businesses establish credibility, attract customers and operate more efficiently.','Mintfluences is a full-service digital solutions agency specializing in custom websites, e-commerce, business automation, cloud infrastructure and integrated business management systems.')));
 write('services/index.html',page('/services/','Services','Explore custom websites, booking, portals and automation.',hero('Capabilities','Our services','Choose the capability that supports your business objective.')+section('Services','Design and development',list)+close));
 for(const [n,t,d] of services)write('services/'+slug(n)+'/index.html',page('/services/'+slug(n)+'/',n,d,'<div class="service-detail">'+hero('Service',n,d)+serviceBody(n,t,d,section,link,cta)+'</div>'+close));
@@ -79,5 +79,6 @@ write('sitemap.xml',`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http:/
 write('robots.txt','User-agent: *\nDisallow: /owner/\nDisallow: /login/\nDisallow: /dashboard/\nSitemap: https://www.mintfluences.com/sitemap.xml\n');
 write('_headers','/*\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: strict-origin-when-cross-origin\n  X-Frame-Options: SAMEORIGIN\n  Permissions-Policy: camera=(), microphone=(), geolocation=()\n');
 write('_redirects','/services/website-design.html /services/custom-website-design/ 301\n/services/email-marketing.html /services/ 301\n/services/meta-advertising.html /services/ 301\n/services/tiktok-advertising.html /services/ 301\n/engagements.html /pricing/ 301\n/about.html /about/ 301\n/privacy.html /privacy/ 301\n/terms.html /terms/ 301\n');
+
 
 
