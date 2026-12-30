@@ -2,6 +2,22 @@
  const root=document.querySelector('#workspace');if(!root)return;
  const form=root.querySelector('form'),status=root.querySelector('[role=status]'),panel=root.querySelector('[data-panel]');
  let token;
+ const fragment=new URLSearchParams(location.hash.slice(1));
+ if(fragment.get('access_token')&&['invite','recovery'].includes(fragment.get('type'))){
+  token=fragment.get('access_token');history.replaceState(null,'',location.pathname);
+  const setup=document.createElement('form');
+  setup.innerHTML='<label>New password<input name="password" type="password" autocomplete="new-password" minlength="12" required></label><button>Set password</button>';
+  form.hidden=true;panel.append(setup);status.textContent='Set your password to activate your workspace.';
+  setup.onsubmit=async e=>{
+   e.preventDefault();
+   try{
+    const c=await (await fetch('/api/config')).json();
+    const r=await fetch(c.supabaseUrl+'/auth/v1/user',{method:'PUT',headers:{apikey:c.supabaseAnonKey,Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({password:new FormData(setup).get('password')})});
+    if(!r.ok)throw Error('Password setup failed. Request a new invitation if this link expired.');
+    token=undefined;panel.replaceChildren();form.hidden=false;status.textContent='Password set. Please sign in.';
+   }catch(err){status.textContent=err.message}
+  };
+ }
  async function api(data){
   const r=await fetch('/api/workspace',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify(data)});
   const j=await r.json();if(!r.ok)throw Error(j.error);return j;
@@ -11,7 +27,21 @@
   const data=await api({action:'list'});panel.replaceChildren();panel.append(element('h2','Projects'));
   for(const p of data.projects){
    const box=element('article','');box.append(element('h3',p.title),element('p',p.status+' · '+p.summary));
-   for(const item of data.items.filter(x=>x.project_id===p.id))box.append(element('p',item.kind+' · '+item.body));
+   for(const item of data.items.filter(x=>x.project_id===p.id)){
+    const line=element('p',item.kind+' · '+item.body);
+    if(item.kind==='File'){
+     const b=element('button','Download');b.onclick=async()=>{try{const j=await api({action:'download',itemId:item.id});const url=URL.createObjectURL(new Blob([new Uint8Array(j.data)]));const a=document.createElement('a');a.href=url;a.download=item.body;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}catch(e){status.textContent=e.message}};line.append(b);
+    }
+    box.append(line);
+   }
+   const upload=document.createElement('form');upload.innerHTML='<label>Project file<input name="file" type="file" accept=".pdf,.png,.jpg,.jpeg,.webp,.txt" required></label><button>Upload file</button>';
+   upload.onsubmit=async e=>{e.preventDefault();const f=new FormData(upload);f.set('projectId',p.id);try{const r=await fetch('/api/workspace',{method:'POST',headers:{Authorization:'Bearer '+token},body:f});const j=await r.json();if(!r.ok)throw Error(j.error);await load();status.textContent='File uploaded.'}catch(err){status.textContent=err.message}};
+   box.append(upload);
+   if(data.owner){
+    const select=document.createElement('select');select.setAttribute('aria-label','Project status');
+    for(const s of ['Planning','In progress','Review','Complete','Maintenance'])select.add(new Option(s,s));
+    select.value=p.status;select.onchange=async()=>{try{await api({action:'update-project',projectId:p.id,status:select.value});await load()}catch(e){status.textContent=e.message}};box.append(select);
+   }
    const f=document.createElement('form'),kind=document.createElement('select'),body=document.createElement('textarea');
    for(const k of data.owner?['Update','Proposal','Invoice','Revision','Support']:['Revision','Support'])kind.add(new Option(k,k));
    kind.setAttribute('aria-label','Message type');body.required=true;body.maxLength=5000;body.placeholder='Message';body.setAttribute('aria-label','Message');
