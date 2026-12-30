@@ -51,5 +51,5 @@ export function caseBody(p) {
   +(p.video?`<h3>Video walkthrough</h3><video controls playsinline preload="none" poster="${img(p,0)}"><source src="/media/${p.dir}/walkthrough.mp4" type="video/mp4">Your browser does not support video playback.</video>`:''))
   +`<div class="section wrap" data-public-media="${p.slug}"></div>`
   +section('Related capabilities','Services used',p.services.map(s=>`<p><a class="text-link" href="/services/${s.toLowerCase().replaceAll(' ','-')}/">${s} →</a></p>`).join('')+`<a class="btn" href="/start/?package=Custom%20project">Start a Similar Project</a>`)
-  +'<script src="/portfolio.js" defer></script>';
+  +'<script src="/portfolio.js?v=ec57bdc" defer></script>';
 }
