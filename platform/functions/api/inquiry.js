@@ -22,12 +22,20 @@ export async function onRequestPost({request,env}){
   if(db.status===409)return Response.json({success:true},{status:200,headers:{'Cache-Control':'no-store'}});
   if(!db.ok)return reply('Unable to save inquiry. Please try again.',503);
   const [lead]=await db.json();
-  if(env.RESEND_API_KEY&&env.NOTIFY_EMAIL&&env.FROM_EMAIL){
-   const notify=await fetch('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+env.RESEND_API_KEY,'Content-Type':'application/json'},body:JSON.stringify({from:env.FROM_EMAIL,to:[env.NOTIFY_EMAIL],subject:'New Mintfluences inquiry',text:'New inquiry '+lead.id+' from '+record.business+' ('+email+'). Review it in the owner dashboard.'})}).catch(()=>null);
-   if(!notify?.ok)console.error('Owner notification failed for inquiry',lead.id);
-   const confirm=await fetch('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+env.RESEND_API_KEY,'Content-Type':'application/json'},body:JSON.stringify({from:env.FROM_EMAIL,to:[email],subject:'Mintfluences received your inquiry',text:'Thank you. We received your project inquiry and will review it.'})}).catch(()=>null);
-   if(!confirm?.ok)console.error('Confirmation email failed for inquiry',lead.id);
-  }
+  if(env.RESEND_API_KEY&&env.FROM_EMAIL){
+   const send=async(to,subject,body,key)=>{
+    try{const r=await fetch('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+env.RESEND_API_KEY,'Content-Type':'application/json','Idempotency-Key':key},body:JSON.stringify({from:env.FROM_EMAIL,to:[to],reply_to:email,subject,text:body})});
+     if(!r.ok)console.error('Inquiry email provider rejected',key,r.status);
+     return r.ok;
+    }catch{console.error('Inquiry email provider unavailable',key);return false}
+   };
+   const recipient=env.NOTIFY_EMAIL||'customerservice@mintfluences.com';
+   const [ownerSent]=await Promise.all([
+    send(recipient,'New Mintfluences inquiry','New inquiry '+lead.id+' from '+record.business+' ('+email+'). Review it in the owner dashboard.','inquiry-owner-'+lead.id),
+    send(email,'Mintfluences received your inquiry','Thank you. We received your project inquiry and will review it.','inquiry-confirm-'+lead.id)
+   ]);
+   await fetch(env.SUPABASE_URL+'/rest/v1/inquiries?id=eq.'+lead.id,{method:'PATCH',headers:{apikey:env.SUPABASE_SERVICE_KEY,Authorization:'Bearer '+env.SUPABASE_SERVICE_KEY,'Content-Type':'application/json'},body:JSON.stringify({notification_status:ownerSent?'Sent':'Failed',notification_checked_at:new Date().toISOString()})}).catch(()=>null);
+  }else console.error('Inquiry email configuration missing',lead.id);
   return Response.json({success:true},{status:201,headers:{'Cache-Control':'no-store'}});
  }catch{return reply('Check your details and try again.',400)}
 }
