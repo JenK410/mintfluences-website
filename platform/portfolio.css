@@ -29,3 +29,9 @@
 #inquiry fieldset[data-step="1"] .check{padding:8px 0}
 #inquiry .check a{display:inline}
 .project-preview[hidden],.preview-controls button[hidden]{display:none!important}
+
+.preview-fallback{min-width:0}
+.preview-fallback img{display:block;width:100%;height:auto;border:1px solid #a8bdb0}
+.preview-fallback .eyebrow{margin:16px 0 4px}
+.preview-fallback p{margin:4px 0 10px}
+.project-preview [hidden],.project-preview[hidden]{display:none!important}

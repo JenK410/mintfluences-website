@@ -36,10 +36,10 @@ export const projects = [
 ];
 const img = (p,i) => '/media/'+p.dir+'/'+p.images[i][0]+'.webp';
 export function cards() {
-  return '<div class="project-grid">'+projects.map(p=>`<article class="project-card"><a href="/portfolio/${p.slug}/"><img loading="lazy" src="${img(p,0)}" alt="${escape(p.name)} homepage"><div><p class="eyebrow">${p.type}</p><h3>${p.name}</h3><p>${p.summary}</p><span class="text-link">View case study →</span></div></a></article>`).join('')+'</div>';
+  return '<div class="project-grid">'+projects.map(p=>`<article class="project-card" data-project-slug="${p.slug}"><a href="/portfolio/${p.slug}/"><img loading="lazy" src="${img(p,0)}" alt="${escape(p.name)} homepage"><div><p class="eyebrow">${p.type}</p><h3>${p.name}</h3><p>${p.summary}</p><span class="text-link">View case study →</span></div></a></article>`).join('')+'</div>';
 }
 export function preview() {
-  return `<div class="project-preview" data-preview><div class="preview-head"><span>Featured projects</span><div class="preview-controls">${projects.map((p,i)=>`<button type="button" data-project="${i}" aria-pressed="${i===0}">${p.name}</button>`).join('')}</div></div><div class="preview-controls device-controls">${['Desktop','Tablet','Mobile'].map((n,i)=>`<button type="button" data-device="${n.toLowerCase()}" aria-pressed="${i===0}">${n}</button>`).join('')}</div><div class="preview-stage" data-frame="desktop"><img data-preview-image src="${img(projects[0],0)}" alt="CR Candles desktop capture"></div><p class="muted" data-preview-label>Desktop capture · CR Candles</p><a class="text-link" data-preview-link href="/portfolio/cr-candles/">View case study →</a></div>`;
+  return `<div class="project-preview" data-preview><div class="preview-head"><span>Featured projects</span><div class="preview-controls">${projects.map((p,i)=>`<button type="button" data-project="${i}" aria-pressed="${i===0}">${p.name}</button>`).join('')}</div></div><div class="preview-controls device-controls">${['Desktop','Tablet','Mobile'].map((n,i)=>`<button type="button" data-device="${n.toLowerCase()}" aria-pressed="${i===0}">${n}</button>`).join('')}</div><div class="preview-fallback" data-preview-fallback hidden><img src="/digital-foundation.svg" alt="Illustration of connected website, commerce and automation systems"><p class="eyebrow">Digital solutions</p><p>Websites, commerce and connected business systems.</p><a class="text-link" href="/services/">Explore our services →</a></div><div class="preview-stage" data-frame="desktop"><img data-preview-image src="${img(projects[0],0)}" alt="CR Candles desktop capture"></div><p class="muted" data-preview-label>Desktop capture · CR Candles</p><a class="text-link" data-preview-link href="/portfolio/cr-candles/">View case study →</a></div>`;
 }
 export function caseBody(p) {
   const section=(label,title,body)=>`<section class="section wrap"><p class="eyebrow">${label}</p><h2>${title}</h2>${body}</section>`;
@@ -53,3 +53,5 @@ export function caseBody(p) {
   +section('Related capabilities','Services used',p.services.map(s=>`<p><a class="text-link" href="/services/${s.toLowerCase().replaceAll(' ','-')}/">${s} →</a></p>`).join('')+`<a class="btn" href="/start/?package=Custom%20project">Start a Similar Project</a>`)
   +'<script src="/portfolio.js?v=ec57bdc" defer></script>';
 }
+
+

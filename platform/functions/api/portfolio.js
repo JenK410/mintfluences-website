@@ -3,13 +3,14 @@ const reply=(data,status=200)=>Response.json(data,{status,headers:{'Cache-Contro
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const headers=e=>({apikey:e.SUPABASE_SERVICE_KEY,Authorization:'Bearer '+e.SUPABASE_SERVICE_KEY});
 const ready=e=>e.SUPABASE_URL&&e.SUPABASE_SERVICE_KEY;
+async function known(project,env){if(projects.includes(project))return true;if(typeof project!=='string'||!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(project)||project.length>80)return false;try{const r=await fetch(env.SUPABASE_URL+'/rest/v1/portfolio_projects?select=slug&slug=eq.'+project,{headers:headers(env)});return r.ok&&(await r.json()).length>0}catch{return false}}
 export async function onRequestGet({request,env}) {
  if(!ready(env))return reply({media:[]});
  const u=new URL(request.url), project=u.searchParams.get('project'), id=u.searchParams.get('id');
  if(u.searchParams.get('featured')==='true'){
   try{const r=await fetch(env.SUPABASE_URL+'/rest/v1/featured_projects?select=project,enabled,sort_order&order=sort_order.asc',{headers:headers(env)});return r.ok?reply({featured:await r.json()}):reply({error:'Featured projects unavailable.'},503)}catch{return reply({error:'Featured projects unavailable.'},503)}
  }
- if(!projects.includes(project)||(id&&!uuid.test(id)))return reply({error:'Invalid request.'},400);
+ if(!await known(project,env)||(id&&!uuid.test(id)))return reply({error:'Invalid request.'},400);
  try {
   const r=await fetch(env.SUPABASE_URL+'/rest/v1/portfolio_media?select=id,object_key,media_type,caption,sort_order&published=eq.true&project=eq.'+project+(id?'&id=eq.'+id:'&order=sort_order.asc'),{headers:headers(env)});
   if(!r.ok)return reply({media:[]});
@@ -33,7 +34,7 @@ export async function onRequestPost({request,env}) {
    if(Number(request.headers.get('Content-Length')||0)>25000000)return reply({error:'File too large.'},413);
    const f=await request.formData(), project=f.get('project'), file=f.get('file'), caption=String(f.get('caption')||'').slice(0,300);
    const ext={'image/webp':'webp','image/png':'png','image/jpeg':'jpg','video/mp4':'mp4','video/webm':'webm'}[file?.type];
-   if(!projects.includes(project)||!ext||!file.size||file.size>24000000)return reply({error:'Choose a supported image or video under 24 MB.'},400);
+   if(!await known(project,env)||!ext||!file.size||file.size>24000000)return reply({error:'Choose a supported image or video under 24 MB.'},400);
    const key=project+'/'+crypto.randomUUID()+'.'+ext;
    const upload=await fetch(env.SUPABASE_URL+'/storage/v1/object/portfolio-media/'+key,{method:'POST',headers:{...headers(env),'Content-Type':file.type},body:file});
    if(!upload.ok)return reply({error:'Upload failed.'},503);
@@ -51,7 +52,7 @@ export async function onRequestPost({request,env}) {
    const r=await fetch(env.SUPABASE_URL+'/rest/v1/featured_projects?project=eq.'+d.project,{method:'PATCH',headers:h,body:JSON.stringify({enabled:d.enabled,sort_order:d.sort_order})});
    return r.ok?reply({success:true}):reply({error:'Unable to save featured settings.'},503);
   }
-  if(!projects.includes(d.project))return reply({error:'Invalid project.'},400);
+  if(!await known(d.project,env))return reply({error:'Invalid project.'},400);
   if(d.action==='list'){
    const r=await fetch(base+'?project=eq.'+d.project+'&order=sort_order.asc,created_at.asc',{headers:headers(env)});
    if(!r.ok)return reply({error:'Media database unavailable.'},503);
@@ -65,3 +66,4 @@ export async function onRequestPost({request,env}) {
   return reply({success:true});
  }catch{return reply({error:'Media request failed.'},400)}
 }
+

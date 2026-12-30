@@ -22,7 +22,7 @@ async function mountEmailStatus(){
  try{const s=await api({action:'emailStatus'});box.textContent=s.configured?'Inquiry email configured · '+s.recipient:'Inquiry email sending is not configured.'}catch{box.textContent='Email status unavailable.'}
 }
 let sections;
-async function refresh(){try{const {leads}=await api({action:'list'});panel.replaceChildren();sections=mountOwnerNavigation(leads.length);const h=document.createElement('h2');h.textContent='Lead inbox · '+leads.length;sections.inquiries.append(h);mountEmailStatus();mountPortfolio();mountConsultations();
+async function refresh(){try{const {leads}=await api({action:'list'});panel.replaceChildren();sections=mountOwnerNavigation(leads.length);const h=document.createElement('h2');h.textContent='Lead inbox · '+leads.length;sections.inquiries.append(h);mountEmailStatus();mountPortfolio();mountProjectLibrary();mountConsultations();
 mountPurchases();const logout=document.createElement('button');logout.textContent='Sign out';logout.onclick=()=>{token=undefined;panel.replaceChildren();form.hidden=false;status.textContent='Signed out.'};sections.overview.append(logout);
 for(const lead of leads){const row=document.createElement('article');row.className='admin-row';const h=document.createElement('h3');h.textContent=lead.business+' · '+lead.name;row.append(h);const p=document.createElement('p');p.textContent=[lead.email,lead.projects.join(', '),lead.budget,new Date(lead.created_at).toLocaleDateString(),lead.objectives].join(' | ');row.append(p);const select=document.createElement('select');select.setAttribute('aria-label','Lead status');for(const s of ['New','Contacted','Qualified','Consultation scheduled','Proposal sent','Negotiation','Won','Lost','Follow-up required']){const o=new Option(s,s);select.add(o)}select.value=lead.status;select.onchange=async()=>{try{await api({action:'update',id:lead.id,status:select.value});status.textContent='Lead updated.'}catch{status.textContent='Update failed.';select.value=lead.status}};row.append(select);const delivery=document.createElement('p');delivery.textContent='Owner notification: '+(lead.notification_status||'Unknown');const resend=document.createElement('button');resend.textContent='Resend owner notification';resend.onclick=async()=>{resend.disabled=true;try{await api({action:'resend',id:lead.id});delivery.textContent='Owner notification: Sent'}catch(err){delivery.textContent=err.message}finally{resend.disabled=false}};row.append(delivery,resend);const pay=document.createElement('button');pay.textContent='Create payment checkout';pay.onclick=async()=>{const kind=prompt('Payment type: Deposit, Balance, Invoice, Milestone or Maintenance','Deposit');if(!kind)return;const amount=prompt('Approved total project quote in USD:');if(!amount)return;try{const r=await fetch('/api/deposit',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({leadId:lead.id,quoteCents:Math.round(Number(amount)*100),kind,amountCents:['Invoice','Milestone','Maintenance'].includes(kind)?Math.round(Number(prompt('Approved payment amount in USD:'))*100):undefined})});const j=await r.json();if(!r.ok)throw Error(j.error);const a=document.createElement('a');a.href=j.url;a.textContent='Open Stripe checkout';a.target='_blank';a.rel='noopener';row.append(a)}catch(e){status.textContent=e.message}};row.append(pay);sections.inquiries.append(row)}}catch(err){status.textContent=err.message}}
 
@@ -40,7 +40,9 @@ function mountPortfolio(){
   }}).catch(err=>{explanation.textContent=err.message});
   sections.portfolio.append(featured);
  for(const [label,value] of [['CR Candles','cr-candles'],['Remnant Cutz','remnant-cutz'],['Wallflower Garden','wallflower-garden']])project.add(new Option(label,value));
- upload.innerHTML='<label>Image or video<input type="file" name="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm" required></label><label>Caption<input name="caption" maxlength="300" required></label><button>Upload and publish</button>';
+ fetch('/api/portfolio-projects',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({action:'list'})}).then(r=>r.json()).then(({projects})=>{
+  for(const p of projects||[])project.add(new Option(p.name,p.slug));
+ }).catch(()=>{});upload.innerHTML='<label>Image or video<input type="file" name="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm" required></label><label>Caption<input name="caption" maxlength="300" required></label><button>Upload and publish</button>';
  const call=async payload=>{
   const multipart=payload instanceof FormData;
   const r=await fetch('/api/portfolio',{method:'POST',headers:{Authorization:'Bearer '+token,...(multipart?{}:{'Content-Type':'application/json'})},body:multipart?payload:JSON.stringify(payload)});
@@ -150,3 +152,26 @@ function mountOwnerNavigation(count){
  views.overview.innerHTML='<h2>Owner overview</h2><p>Manage incoming inquiries, project agreements and payments, consultation requests, and featured work using the sections above.</p>';
  select(0);return views;
 }
+
+function mountProjectLibrary(){
+ const area=document.createElement('section'),h=document.createElement('h2'),select=document.createElement('select'),form=document.createElement('form'),message=document.createElement('p'),list=document.createElement('div');
+ h.textContent='Project library';message.setAttribute('role','status');select.setAttribute('aria-label','Project choices');
+ area.append(h,document.createTextNode('Select a project to manage its featured status.'),select,message,list,form);
+ form.innerHTML='<h3>Add portfolio project</h3><label>Project name<input name="name" maxlength="120" required></label><label>Project type<input name="project_type" placeholder="E-commerce storefront" required maxlength="100"></label><label>Website URL<input name="website" type="url" placeholder="https://"></label><label>Project summary<textarea name="summary" required maxlength="1500"></textarea></label><label>Requirements<textarea name="requirements" maxlength="4000"></textarea></label><label>Development approach<textarea name="approach" maxlength="4000"></textarea></label><label>Technology and integrations<textarea name="technology" maxlength="1000"></textarea></label><label class="check"><input type="checkbox" name="enabled"> Feature on homepage</label><button>Add project</button>';
+ async function call(d){const r=await fetch('/api/portfolio-projects',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify(d)});const j=await r.json();if(!r.ok)throw Error(j.error);return j}
+ async function load(selected){
+  const {projects}=await call({action:'list'});select.replaceChildren(new Option('Choose a project',''));
+  for(const [name,slug] of [['CR Candles','cr-candles'],['Remnant Cutz','remnant-cutz'],['Wallflower Garden','wallflower-garden']])select.add(new Option(name,slug));
+  for(const p of projects)select.add(new Option(p.name,p.slug));
+  if(selected)select.value=selected;
+  function render(){list.replaceChildren();const p=projects.find(p=>p.slug===select.value);if(!p){if(select.value)list.textContent='Manage this project in the homepage featured settings below.';return}
+   const label=document.createElement('label'),check=document.createElement('input'),save=document.createElement('button');label.className='check';check.type='checkbox';check.checked=p.enabled;label.append(check,document.createTextNode(' Feature on homepage'));save.textContent='Save featured setting';save.onclick=async()=>{try{await call({action:'feature',slug:p.slug,enabled:check.checked});message.textContent='Feature setting saved.';await load(p.slug)}catch(e){message.textContent=e.message}};list.append(label,save);
+   const a=document.createElement('a');a.href='/portfolio/project/?slug='+encodeURIComponent(p.slug);a.textContent='View project';list.append(a);
+  }select.onchange=render;render();
+ }
+ form.onsubmit=async e=>{e.preventDefault();const d=Object.fromEntries(new FormData(form));d.slug=String(d.name).toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,80).replace(/-$/,'');d.enabled=form.elements.enabled.checked;try{await call({...d,action:'create'});form.reset();message.textContent='Project added to the portfolio.';await load(d.slug)}catch(err){message.textContent=err.message}};
+ sections.portfolio.prepend(area);load().catch(e=>message.textContent=e.message);
+}
+
+
+

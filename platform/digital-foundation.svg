@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 390" role="img" aria-labelledby="title desc">
+<title id="title">Digital infrastructure illustration</title>
+<desc id="desc">Layered website, commerce and automation interfaces connected in a geometric architectural composition.</desc>
+<defs>
+ <linearGradient id="bg" x2="1" y2="1"><stop stop-color="#f5f4f0"/><stop offset="1" stop-color="#d5e1d8"/></linearGradient>
+ <linearGradient id="sheet" x2=".8" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#e2ebe3"/></linearGradient>
+ <pattern id="dots" width="16" height="16" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1" fill="#a8bdb0"/></pattern>
+ <filter id="shadow" x="-30%" y="-30%" width="160%" height="170%"><feDropShadow dx="0" dy="9" stdDeviation="10" flood-color="#253a35" flood-opacity=".15"/></filter>
+</defs>
+<rect width="560" height="390" fill="url(#bg)"/>
+<rect width="560" height="390" fill="url(#dots)" opacity=".5"/>
+<g fill="none" stroke="#a8bdb0" stroke-width="1.5">
+ <path d="M0 290 Q130 210 280 296 T560 265"/><path d="M0 307 Q130 227 280 313 T560 282"/>
+ <path d="M0 324 Q130 244 280 330 T560 299"/><path d="M0 341 Q130 261 280 347 T560 316"/>
+ <path d="M0 358 Q130 278 280 364 T560 333"/>
+</g>
+<g filter="url(#shadow)">
+ <rect x="87" y="57" width="350" height="220" rx="8" fill="url(#sheet)" stroke="#a8bdb0"/>
+ <path d="M87 89h350" stroke="#a8bdb0"/>
+ <g fill="#a8bdb0"><circle cx="104" cy="73" r="3"/><circle cx="115" cy="73" r="3"/><circle cx="126" cy="73" r="3"/></g>
+ <rect x="111" y="110" width="143" height="10" rx="3" fill="#253a35"/>
+ <rect x="111" y="130" width="104" height="7" rx="3" fill="#a8bdb0"/>
+ <rect x="111" y="148" width="124" height="5" rx="2" fill="#c5d2c8"/>
+ <rect x="111" y="159" width="102" height="5" rx="2" fill="#c5d2c8"/>
+ <rect x="111" y="184" width="73" height="23" rx="3" fill="#253a35"/>
+ <rect x="275" y="108" width="138" height="138" rx="4" fill="#a8bdb0"/>
+ <g fill="none" stroke="#f5f4f0" stroke-width="2" opacity=".9">
+ <path d="M287 224 Q328 112 401 132"/><path d="M287 235 Q337 123 401 143"/><path d="M298 238 Q344 138 401 154"/><path d="M310 238 Q350 153 401 165"/><path d="M322 238 Q358 168 401 176"/>
+ </g>
+</g>
+<g filter="url(#shadow)">
+ <rect x="347" y="213" width="143" height="104" rx="7" fill="#fff" stroke="#a8bdb0"/>
+ <rect x="363" y="230" width="54" height="6" rx="3" fill="#253a35"/>
+ <g fill="#a8bdb0"><rect x="365" y="284" width="17" height="17" rx="2"/><rect x="392" y="269" width="17" height="32" rx="2"/><rect x="419" y="256" width="17" height="45" rx="2"/><rect x="446" y="244" width="17" height="57" rx="2"/></g>
+</g>
+<g filter="url(#shadow)">
+ <rect x="55" y="228" width="103" height="112" rx="10" fill="#f5f4f0" stroke="#a8bdb0"/>
+ <rect x="68" y="242" width="77" height="61" rx="3" fill="#d5e1d8"/>
+ <path d="M82 286l18-19 14 12 18-24" fill="none" stroke="#527767" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+ <rect x="83" y="314" width="47" height="5" rx="2" fill="#a8bdb0"/>
+</g>
+</svg>
