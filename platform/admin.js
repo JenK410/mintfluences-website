@@ -14,7 +14,7 @@ if(form){
   }catch(err){status.textContent=err.message}finally{reset.disabled=false}
  };
  const fragment=new URLSearchParams(location.hash.slice(1));
- if(fragment.get('type')==='recovery'&&fragment.get('access_token')){
+ if(['recovery','invite'].includes(fragment.get('type'))&&fragment.get('access_token')){
   const recovery=fragment.get('access_token');history.replaceState(null,'',location.pathname);
   form.hidden=true;const change=document.createElement('form');
   change.innerHTML='<h2>Set a new password</h2><label>New password<input name="password" type="password" autocomplete="new-password" minlength="12" required></label><label>Confirm password<input name="confirm" type="password" autocomplete="new-password" minlength="12" required></label><button>Save password</button>';

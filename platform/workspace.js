@@ -3,6 +3,9 @@
  const form=root.querySelector('form'),status=root.querySelector('[role=status]'),panel=root.querySelector('[data-panel]');
  let token;
  const fragment=new URLSearchParams(location.hash.slice(1));
+ if(fragment.get('type')==='invite'&&fragment.get('access_token')){
+  location.replace('/owner/'+location.hash);return;
+ }
  if(fragment.get('access_token')&&['invite','recovery'].includes(fragment.get('type'))){
   token=fragment.get('access_token');history.replaceState(null,'',location.pathname);
   const setup=document.createElement('form');
