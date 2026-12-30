@@ -15,10 +15,20 @@ export function serviceBody(n,t,d,section,link,cta) {
  const slug=project.toLowerCase().replaceAll(' ','-');
  const infra=n==='Technical Integrations'||n==='E-commerce Development'||n==='Website Development'||n==='Business Automation'
  ? section('Infrastructure','Connected services','<p>IONOS can manage domain registration while Cloudflare provides DNS and hosting services. GitHub supports version control and deployment workflows. Supabase can provide database and authentication services. Stripe handles payments and EasyPost can connect shipping carriers such as UPS. Availability and external fees depend on the agreed scope.</p>'):'';
+ const design=['Custom Website Design','Website Development','Website Redesign','E-commerce Development','Booking Systems','Client Portals'].includes(n);
+ const deliverables={
+  'Custom Website Design':['Discovery and audience review','Sitemap and page structure','Visual direction and responsive layouts','Design review and revisions as scoped','Developer handoff or implementation as quoted'],
+  'Website Development':['Responsive page implementation','Navigation and contact forms','Semantic headings and metadata','Mobile and keyboard testing','Deployment and handover'],
+  'Website Redesign':['Existing site and content review','Navigation and content planning','Updated visual design','Responsive implementation','Redirect planning and launch checks'],
+  'E-commerce Development':['Product catalog and collection structure','Product detail layouts','Cart and checkout integration','Shipping and payment configuration as scoped','Order management and handover'],
+  'Booking Systems':['Service and availability planning','Appointment request interface','Scheduling integration as scoped','Confirmation workflow and testing'],
+  'Client Portals':['Access and role planning','Authenticated workspace design','Project updates and document access as scoped','Permission testing and handover']
+ };
  return section('Service overview',t,'<p>'+d+'</p><h3>Who benefits</h3><p>'+audience+'.</p><h3>What is included</h3><p>'+includes+'.</p>')
+ +(design?section('Deliverables','What we can build together','<ul>'+deliverables[n].map(x=>'<li>'+x+'</li>').join('')+'</ul><h3>Available to include</h3><p>Copywriting, additional pages, booking, e-commerce, custom dashboards, analytics, automation, integrations and ongoing maintenance can be scoped in your proposal. Third-party fees and advanced functionality are quoted separately.</p>'):'')
  +section('Delivery','How the work progresses','<p>'+process+'</p><p>We confirm responsibilities, deliverables and review milestones in your proposal.</p>')
  +infra+section('Investment','Applicable packages','<p>'+price+'. Final pricing depends on scope and integrations.</p>'+link('/pricing/','View pricing →'))
  +section('Related work','Project example','<p>'+link('/portfolio/'+slug+'/',project+' case study →')+'</p>')
  +section('Questions','Frequently asked questions','<details class="faq"><summary>Are third-party fees included?</summary><p>External subscriptions, hosting and processing fees are separate unless included in your proposal.</p></details><details class="faq"><summary>How do we begin?</summary><p>Share your requirements in the project inquiry. We will review the scope before proposing deliverables and timing.</p></details>')
- +section('Next steps','Discuss your project',cta);
+ +section('Next steps','Discuss your project',(design?link('/contact/#consultation','Book a Consultation','btn'):'')+link('/estimate/','Build a priced project estimate','btn')+cta);
 }

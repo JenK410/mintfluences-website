@@ -1,3 +1,4 @@
+import {db,base,mail,origin,uuid} from '../_lib/purchases.js';
 const hex=b=>[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');
 function equal(a,b){if(a.length!==b.length)return false;let n=0;for(let i=0;i<a.length;i++)n|=a.charCodeAt(i)^b.charCodeAt(i);return n===0}
 export async function onRequestPost({request,env}){
@@ -9,7 +10,27 @@ export async function onRequestPost({request,env}){
  if(!parts.some(([k,v])=>k==='v1'&&v&&equal(v,expected)))return new Response('Invalid signature',{status:400});
  try{
   const event=JSON.parse(raw);if(Boolean(event.livemode)!==Boolean(env.STRIPE_LIVE_ENABLED==='true')||!['checkout.session.completed','checkout.session.async_payment_succeeded'].includes(event.type))return new Response('Ignored');
-  const s=event.data.object,after=s.metadata?.after_hours_id;
+  const s=event.data.object,purchase=s.metadata?.purchase_id;
+  if(purchase){
+   if(!uuid.test(purchase)||s.payment_status!=='paid'||s.currency!=='usd'||!Number.isSafeInteger(s.amount_total))return new Response('Ignored');
+   const h=db(env),b=base(env);
+   const f=await fetch(b+'rpc/fulfill_purchase',{method:'POST',headers:h,body:JSON.stringify({p_id:purchase,p_session:s.id,p_amount:s.amount_total,p_subscription:typeof s.subscription==='string'?s.subscription:null})});
+   if(!f.ok)return new Response('Database unavailable',{status:503});
+   if(!(await f.json()))return new Response('Order mismatch',{status:400});
+   const r=await fetch(b+'purchase_orders?id=eq.'+purchase,{headers:h});
+   if(!r.ok)return new Response('Database unavailable',{status:503});
+   const [o]=await r.json();if(!o)return new Response('Order missing',{status:503});
+   if(!o.onboarding_sent_at){
+    const initial=['Package','Proposal'].includes(o.kind);
+    const message=initial?'Payment received. Your project has been created. Complete your business questionnaire and view onboarding instructions here: '+origin+'/purchase/?token='+o.access_token:'Payment received for '+o.title+'. Your Stripe receipt is available from your payment confirmation.';
+    const sent=await mail(env,o.email,initial?'Mintfluences payment confirmed and onboarding':'Mintfluences payment confirmation',message,'purchase-paid-'+purchase);
+    if(!sent)return new Response('Email unavailable',{status:503});
+    const mark=await fetch(b+'purchase_orders?id=eq.'+purchase,{method:'PATCH',headers:h,body:JSON.stringify({onboarding_sent_at:new Date().toISOString()})});
+    if(!mark.ok)return new Response('Database unavailable',{status:503});
+   }
+   return new Response('OK');
+  }
+  const after=s.metadata?.after_hours_id;
   if(after){
    if(s.payment_status!=='paid'||s.currency!=='usd'||s.amount_total!==10000||!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(after))return new Response('Ignored');
    const headers={apikey:env.SUPABASE_SERVICE_KEY,Authorization:'Bearer '+env.SUPABASE_SERVICE_KEY,'Content-Type':'application/json',Prefer:'return=representation'};
