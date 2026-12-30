@@ -27,3 +27,5 @@
   .foot nav { margin-top: 20px; }
   .btn,button,summary { min-height: 44px; }
 }
+
+.footer-owner-logo{display:inline-flex;align-items:center;gap:12px;text-decoration:none;color:inherit}.footer-owner-logo>img{width:42px;height:42px;object-fit:contain}.footer-owner-logo span{display:grid;gap:4px}.footer-owner-logo span img{width:170px;max-width:100%;height:auto}.footer-owner-logo small{font-size:9px;letter-spacing:.15em}.footer-owner-logo:focus-visible{outline:2px solid #253A35;outline-offset:4px}
