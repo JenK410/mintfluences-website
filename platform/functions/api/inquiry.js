@@ -13,7 +13,7 @@ export async function onRequestPost({request,env}){
   const d=JSON.parse(new TextDecoder().decode(bytes));
   const str=(k,max,required=false)=>{const v=typeof d[k]==='string'?d[k].trim():'';if(v.length>max||(required&&!v))throw Error('Invalid fields');return v};
   const email=str('email',254,true);if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||d.consent!=='on')return reply('Check your email and consent.',400);
-  const allowed=['New website','Website redesign','E-commerce','Booking system','Client portal','Business automation','Maintenance','Website assessment','Other'];
+  const allowed=['New website','Website redesign','Web application','E-commerce','Booking system','Client portal','Business automation','Maintenance','Website assessment','Other'];
   if(!Array.isArray(d.projects)||!d.projects.length||d.projects.some(x=>!allowed.includes(x)))return reply('Select a project type.',400);
   const budgets=['$350–$749','$750–$1,499','$1,500–$2,999','$3,000–$4,999','$5,000+','Not sure yet'];if(!budgets.includes(d.budget))return reply('Invalid budget.',400);
   const record={name:str('name',120,true),business:str('business',160,true),email,phone:str('phone',40),industry:str('industry',120,true),website:str('website',500),projects:d.projects,budget:d.budget,launch:str('launch',30),features:str('features',3000,true),objectives:str('objectives',3000,true),details:str('details',3000),source:str('source',500)||'Direct',consent:true};

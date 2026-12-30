@@ -2,6 +2,34 @@ const form=document.querySelector('#login'),status=document.querySelector('#auth
 let token;
 if(form)form.onsubmit=async e=>{e.preventDefault();status.textContent='Signing in…';try{const r=await fetch('/api/session',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.fromEntries(new FormData(form)))});const j=await r.json();if(!r.ok)throw Error(j.error);token=j.token;form.hidden=true;status.textContent='Signed in as owner.';await refresh()}catch(err){status.textContent=err.message||'Sign in failed.'}};
 async function api(data){const r=await fetch('/api/leads',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify(data)});const j=await r.json();if(!r.ok)throw Error(j.error);return j}
-async function refresh(){try{const {leads}=await api({action:'list'});panel.replaceChildren();const h=document.createElement('h2');h.textContent='Lead inbox · '+leads.length;panel.append(h);
+async function refresh(){try{const {leads}=await api({action:'list'});panel.replaceChildren();const h=document.createElement('h2');h.textContent='Lead inbox · '+leads.length;panel.append(h);mountPortfolio();
 const logout=document.createElement('button');logout.textContent='Sign out';logout.onclick=()=>{token=undefined;panel.replaceChildren();form.hidden=false;status.textContent='Signed out.'};panel.append(logout);
 for(const lead of leads){const row=document.createElement('article');row.className='admin-row';const h=document.createElement('h3');h.textContent=lead.business+' · '+lead.name;row.append(h);const p=document.createElement('p');p.textContent=[lead.email,lead.projects.join(', '),lead.budget,new Date(lead.created_at).toLocaleDateString(),lead.objectives].join(' | ');row.append(p);const select=document.createElement('select');select.setAttribute('aria-label','Lead status');for(const s of ['New','Contacted','Qualified','Consultation scheduled','Proposal sent','Negotiation','Won','Lost','Follow-up required']){const o=new Option(s,s);select.add(o)}select.value=lead.status;select.onchange=async()=>{try{await api({action:'update',id:lead.id,status:select.value});status.textContent='Lead updated.'}catch{status.textContent='Update failed.';select.value=lead.status}};row.append(select);const pay=document.createElement('button');pay.textContent='Create test deposit checkout';pay.onclick=async()=>{const amount=prompt('Approved total quote in USD (test checkout only):');if(!amount)return;try{const r=await fetch('/api/deposit',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({leadId:lead.id,quoteCents:Math.round(Number(amount)*100)})});const j=await r.json();if(!r.ok)throw Error(j.error);const a=document.createElement('a');a.href=j.url;a.textContent='Open Stripe test checkout';a.target='_blank';a.rel='noopener';row.append(a)}catch(e){status.textContent=e.message}};row.append(pay);panel.append(row)}}catch(err){status.textContent=err.message}}
+
+function mountPortfolio(){
+ const area=document.createElement('section'), title=document.createElement('h2'), project=document.createElement('select'), body=document.createElement('div'), upload=document.createElement('form');
+ title.textContent='Portfolio media';project.setAttribute('aria-label','Portfolio project');
+ for(const [label,value] of [['CR Candles','cr-candles'],['Remnant Cutz','remnant-cutz'],['Wallflower Garden','wallflower-garden']])project.add(new Option(label,value));
+ upload.innerHTML='<label>Image or video<input type="file" name="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm" required></label><label>Caption<input name="caption" maxlength="300" required></label><button>Upload and publish</button>';
+ const call=async payload=>{
+  const multipart=payload instanceof FormData;
+  const r=await fetch('/api/portfolio',{method:'POST',headers:{Authorization:'Bearer '+token,...(multipart?{}:{'Content-Type':'application/json'})},body:multipart?payload:JSON.stringify(payload)});
+  const j=await r.json();if(!r.ok)throw Error(j.error);return j;
+ };
+ async function load(){
+  body.replaceChildren();
+  try{
+   const {media}=await call({action:'list',project:project.value});
+   for(const m of media){
+    const row=document.createElement('article');row.className='admin-row';
+    const caption=document.createElement('input');caption.value=m.caption;caption.setAttribute('aria-label','Caption');
+    const order=document.createElement('input');order.type='number';order.min=0;order.value=m.sort_order;order.setAttribute('aria-label','Display order');
+    const save=document.createElement('button');save.textContent='Save';save.onclick=async()=>{try{await call({action:'update',project:project.value,id:m.id,caption:caption.value,sort_order:order.value,published:m.published});await load()}catch(e){status.textContent=e.message}};
+    const remove=document.createElement('button');remove.textContent='Remove from public portfolio';remove.onclick=async()=>{if(!confirm('Remove this item from the public portfolio?'))return;try{await call({action:'remove',project:project.value,id:m.id});await load()}catch(e){status.textContent=e.message}};
+    const label=document.createElement('p');label.textContent=m.media_type+' · '+(m.published?'Published':'Unpublished');row.append(label,caption,order,save,remove);body.append(row);
+   }
+  }catch(e){body.textContent=e.message}
+ }
+ upload.onsubmit=async e=>{e.preventDefault();const data=new FormData(upload);data.set('project',project.value);try{await call(data);upload.reset();status.textContent='Media published.';await load()}catch(err){status.textContent=err.message}};
+ project.onchange=load;area.append(title,project,upload,body);panel.append(area);load();
+}
