@@ -7,7 +7,7 @@ for(const [id,name,cents,description] of features){
  const label=document.createElement('label'),input=document.createElement('input'),detail=document.createElement('small');
  label.className='check';input.type='checkbox';input.name='feature';input.value=id;label.append(input,document.createTextNode(name+' · '+money(cents)+' '));detail.textContent=description;label.append(detail);list.append(label);
 }
-function update(){total.textContent='Estimated scope value '+money(estimate(selected()))+' · Final price confirmed in proposal.'}
+function update(){const amount=estimate(selected());total.textContent='Scope value '+money(amount)+' · 50% deposit '+money(Math.ceil(amount/2))+' · Balance '+money(Math.floor(amount/2))+'. Complex scopes require final proposal approval.'}
 f.onchange=()=>{update();direct.disabled=selected().some(id=>reviewOnly.has(id))};update();
 let token='';
 const requestKey=crypto.randomUUID();

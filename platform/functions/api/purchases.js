@@ -112,6 +112,20 @@ export async function onRequestPost({request,env:e}){
    if(!r.ok)return reply({error:'Unable to save preference.'},503);
    return reply({success:true});
   }
+  if(d.action==='maintenance'){
+   if(!token.test(d.accessToken||'')||!uuid.test(d.requestKey||'')||d.accept!==true||d.version!==version||typeof d.signer!=='string'||d.signer.trim().length<2||d.signer.length>120)return reply({error:'Signed approval required.'},400);
+   const parent=await get('access_token=eq.'+d.accessToken);
+   if(!parent||parent.status!=='Paid'||!['Package','Proposal'].includes(parent.kind))return reply({error:'Paid project required.'},403);
+   const plans={Essential:4900,Growth:9900,Premium:19900},amount=plans[d.plan];
+   if(!Number.isSafeInteger(amount))return reply({error:'Invalid care plan.'},400);
+   let o=await get('parent_id=eq.'+parent.id+'&kind=eq.Maintenance&status=neq.Cancelled');
+   if(o&&o.title!==d.plan+' Care')return reply({error:'A care plan already exists. Contact Mintfluences to change it.'},409);
+   if(!o){
+    try{o=await insert({request_key:d.requestKey,email:parent.email,business:parent.business,title:d.plan+' Care',scope:'Monthly '+d.plan+' Care. Recurs monthly until cancelled before the next renewal. Contact customerservice@mintfluences.com to cancel.',total_cents:amount,kind:'Maintenance',parent_id:parent.id,project_id:parent.project_id,status:'Accepted',agreement_version:version,accepted_at:new Date().toISOString(),signer_name:d.signer.trim(),signed_agreement:'Monthly '+d.plan+' Care · $'+amount/100+'/month. Recurs monthly until cancelled before next renewal. Signed by '+d.signer.trim()})}catch{throw Error('Unable to create maintenance order. Contact Mintfluences if a plan already exists.')}
+   }
+   if(o.status==='Paid')return reply({error:'Maintenance is already active.'},409);
+   return reply({url:await checkout(e,o)});
+  }
   if(['review','accept','intake'].includes(d.action)){
    if(!token.test(d.accessToken||''))return reply({error:'Invalid link.'},404);
    const o=await get('access_token=eq.'+d.accessToken);

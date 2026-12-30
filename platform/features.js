@@ -33,8 +33,10 @@ export const features=[
  ['copy','Copywriting per page',7500,'One page of copy.'],
  ['revision','Additional revision round',5000,'One additional revision round.'],
  ['booking','Booking integration',15000,'Connect scheduling.'],
- ['ecommerce','E-commerce integration',35000,'Connect commerce functionality.']
+ ['ecommerce','E-commerce integration',35000,'Connect commerce functionality.'],
+ ['advanced-seo','Advanced SEO',0,'Custom quote required.'],
+ ['rush','Rush delivery',0,'Adds 30% to the selected project scope, subject to availability.']
 ];
 export const estimate=ids=>ids.reduce((n,id)=>n+(features.find(f=>f[0]===id)?.[2]||0),0);
-export const reviewOnly=new Set(['custom-drop','app','portal','dashboard','auth','database','api','advanced-store','commerce','dropship','admin-site','premium','booking-site']);
+export const reviewOnly=new Set(['custom-drop','app','portal','dashboard','auth','database','api','advanced-store','commerce','dropship','admin-site','premium','booking-site','advanced-seo','rush']);
 export const basePackages=new Set(['single','standard','premium','booking-site','admin-site','store','advanced-store','commerce','shopify','custom-shopify','dropship','custom-drop','app']);
