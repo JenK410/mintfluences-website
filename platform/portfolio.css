@@ -28,3 +28,4 @@
 #inquiry .check input{flex:0 0 19px;width:19px;height:19px;margin:2px 0 0}
 #inquiry fieldset[data-step="1"] .check{padding:8px 0}
 #inquiry .check a{display:inline}
+.project-preview[hidden],.preview-controls button[hidden]{display:none!important}

@@ -6,6 +6,9 @@ const ready=e=>e.SUPABASE_URL&&e.SUPABASE_SERVICE_KEY;
 export async function onRequestGet({request,env}) {
  if(!ready(env))return reply({media:[]});
  const u=new URL(request.url), project=u.searchParams.get('project'), id=u.searchParams.get('id');
+ if(u.searchParams.get('featured')==='true'){
+  try{const r=await fetch(env.SUPABASE_URL+'/rest/v1/featured_projects?select=project,enabled,sort_order&order=sort_order.asc',{headers:headers(env)});return r.ok?reply({featured:await r.json()}):reply({error:'Featured projects unavailable.'},503)}catch{return reply({error:'Featured projects unavailable.'},503)}
+ }
  if(!projects.includes(project)||(id&&!uuid.test(id)))return reply({error:'Invalid request.'},400);
  try {
   const r=await fetch(env.SUPABASE_URL+'/rest/v1/portfolio_media?select=id,object_key,media_type,caption,sort_order&published=eq.true&project=eq.'+project+(id?'&id=eq.'+id:'&order=sort_order.asc'),{headers:headers(env)});
@@ -39,6 +42,15 @@ export async function onRequestPost({request,env}) {
    return reply({success:true});
   }
   const d=await request.json();
+  if(d.action==='featuredList'){
+   const r=await fetch(env.SUPABASE_URL+'/rest/v1/featured_projects?order=sort_order.asc',{headers:h});
+   return r.ok?reply({featured:await r.json()}):reply({error:'Unable to load featured settings.'},503);
+  }
+  if(d.action==='featuredUpdate'){
+   if(!projects.includes(d.project)||typeof d.enabled!=='boolean'||!Number.isInteger(d.sort_order)||d.sort_order<0||d.sort_order>9999)return reply({error:'Invalid featured settings.'},400);
+   const r=await fetch(env.SUPABASE_URL+'/rest/v1/featured_projects?project=eq.'+d.project,{method:'PATCH',headers:h,body:JSON.stringify({enabled:d.enabled,sort_order:d.sort_order})});
+   return r.ok?reply({success:true}):reply({error:'Unable to save featured settings.'},503);
+  }
   if(!projects.includes(d.project))return reply({error:'Invalid project.'},400);
   if(d.action==='list'){
    const r=await fetch(base+'?project=eq.'+d.project+'&order=sort_order.asc,created_at.asc',{headers:headers(env)});

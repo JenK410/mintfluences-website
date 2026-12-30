@@ -8,7 +8,17 @@ for(const lead of leads){const row=document.createElement('article');row.classNa
 
 function mountPortfolio(){
  const area=document.createElement('section'), title=document.createElement('h2'), project=document.createElement('select'), body=document.createElement('div'), upload=document.createElement('form');
- title.textContent='Portfolio media';project.setAttribute('aria-label','Portfolio project');
+  title.textContent='Portfolio media';project.setAttribute('aria-label','Portfolio project');
+  const featured=document.createElement('section'),fh=document.createElement('h2');fh.textContent='Homepage featured projects';featured.append(fh);
+  const explanation=document.createElement('p');explanation.textContent='Enable or disable homepage features and change their order. All case studies remain in the portfolio.';featured.append(explanation);
+  async function featuredCall(data){const r=await fetch('/api/portfolio',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify(data)});const j=await r.json();if(!r.ok)throw Error(j.error);return j}
+  featuredCall({action:'featuredList'}).then(({featured:rows})=>{for(const row of rows){
+   const f=document.createElement('form'),label=document.createElement('label'),toggle=document.createElement('input'),order=document.createElement('input'),save=document.createElement('button');
+   toggle.type='checkbox';toggle.checked=row.enabled;label.className='check';label.append(toggle,document.createTextNode(' Feature '+row.project.replaceAll('-',' ')));
+   const ol=document.createElement('label');ol.textContent='Display order';order.type='number';order.min=0;order.max=9999;order.required=true;order.value=row.sort_order;ol.append(order);save.textContent='Save feature settings';f.append(label,ol,save);
+   f.onsubmit=async e=>{e.preventDefault();try{await featuredCall({action:'featuredUpdate',project:row.project,enabled:toggle.checked,sort_order:Number(order.value)});status.textContent='Featured settings saved.'}catch(err){status.textContent=err.message}};featured.append(f);
+  }}).catch(err=>{explanation.textContent=err.message});
+  panel.append(featured);
  for(const [label,value] of [['CR Candles','cr-candles'],['Remnant Cutz','remnant-cutz'],['Wallflower Garden','wallflower-garden']])project.add(new Option(label,value));
  upload.innerHTML='<label>Image or video<input type="file" name="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm" required></label><label>Caption<input name="caption" maxlength="300" required></label><button>Upload and publish</button>';
  const call=async payload=>{

@@ -32,6 +32,16 @@
     };
     preview.querySelectorAll('[data-project]').forEach(b => b.addEventListener('click', () => { project = Number(b.dataset.project); update(); }));
     preview.querySelectorAll('[data-device]').forEach(b => b.addEventListener('click', () => { device = b.dataset.device; update(); }));
+    fetch('/api/portfolio?featured=true').then(r=>r.ok?r.json():null).then(data=>{
+      if(!data?.featured)return;
+      const controls=preview.querySelector('.preview-controls');
+      const buttons=[...controls.querySelectorAll('[data-project]')];
+      const enabled=data.featured.filter(x=>x.enabled);
+      for(const b of buttons)b.hidden=!enabled.some(x=>x.project===projects[Number(b.dataset.project)]?.[1]);
+      for(const x of enabled){const b=buttons.find(b=>projects[Number(b.dataset.project)]?.[1]===x.project);if(b)controls.append(b)}
+      if(!enabled.length){preview.hidden=true;return}
+      project=projects.findIndex(p=>p[1]===enabled[0].project);if(project<0){preview.hidden=true;return}update();
+    }).catch(()=>{});
   }
   const items = [...document.querySelectorAll('[data-lightbox]')];
   const dialog = document.querySelector('dialog.lightbox');
