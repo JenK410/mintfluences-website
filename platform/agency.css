@@ -30,3 +30,4 @@
 
 .footer-owner-logo{display:inline-flex;align-items:center;gap:12px;text-decoration:none;color:inherit}.footer-owner-logo>img{width:42px;height:42px;object-fit:contain}.footer-owner-logo span{display:grid;gap:4px}.footer-owner-logo span img{width:170px;max-width:100%;height:auto}.footer-owner-logo small{font-size:9px;letter-spacing:.15em}.footer-owner-logo:focus-visible{outline:2px solid #253A35;outline-offset:4px}
 .agreement-dialog{max-width:min(700px,92vw);max-height:85vh;overflow:auto;border:1px solid #a8bdb0;background:#f5f4f0;color:#253a35;padding:clamp(20px,4vw,40px)}.agreement-dialog::backdrop{background:#253a3599}.agreement-copy{white-space:pre-line;line-height:1.65;margin:1rem 0}.agreement-dialog button:focus-visible{outline:2px solid #253a35}button:disabled{opacity:.45;cursor:not-allowed}
+.agreement-dialog[hidden],fieldset[hidden],button[hidden],div[hidden]{display:none!important}

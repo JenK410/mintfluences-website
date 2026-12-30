@@ -30,11 +30,26 @@ function update(){const amount=estimate(selected());total.textContent='Scope val
 function refreshActions(){
  update();const scope=scopeSelection(selected());
  const eligible=scope.base==='single'&&!scope.custom&&!selected().some(id=>reviewOnly.has(id))&&selected().every(id=>['single','copy','revision'].includes(id));
- button.disabled=!verified||!scope.custom;
+ button.hidden=!scope.custom;button.disabled=!verified||!selected().length;
+ inquiryDetails.hidden=!scope.custom;for(const field of inquiryDetails.querySelectorAll('textarea,input,select'))field.disabled=!scope.custom;
+ sig.box.hidden=!eligible;
  direct.disabled=!eligible||!sig.check.checked||sig.sign.value.trim().length<2||!verified;
  explanation.textContent=eligible?'Review and sign to pay the 50% deposit.':scope.custom?'More than two extras, multiple packages, or quote-only features require a custom proposal.':'This scope requires owner review before payment.';
 }
 let verified=false;
+const inquiryDetails=document.createElement('fieldset');inquiryDetails.innerHTML='<legend>Custom project inquiry</legend><p>Share the details below so Mintfluences can prepare a tailored proposal. No payment is collected now.</p>';
+for(const [name,label,placeholder] of [
+ ['goals','Business goals','What should this project accomplish?'],
+ ['audience','Target audience','Who will use the site or application?'],
+ ['requirements','Functional requirements','Describe workflows, integrations, user roles and must-have features.'],
+ ['aesthetics','Visual direction','Share brand colors, style preferences and reference sites.'],
+ ['content','Content and assets','What copy, images, logos and product data are ready?'],
+ ['existing','Existing website and tools','Share URLs, platforms and integrations. Do not include passwords.'],
+ ['constraints','Constraints and priorities','What is essential, optional or dependent on another launch?']
+]){
+ const l=document.createElement('label'),i=document.createElement('textarea');l.textContent=label;i.name=name;i.placeholder=placeholder;i.maxLength=1000;i.required=['goals','requirements'].includes(name);l.append(i);inquiryDetails.append(l);
+}
+list.after(inquiryDetails);
 f.onchange=refreshActions;
 let token='';
 const requestKey=crypto.randomUUID();
@@ -51,4 +66,4 @@ f.onsubmit=async e=>{e.preventDefault();if(!selected().length){status.textConten
 const sig=signatureFields();
 const direct=document.createElement('button');direct.type='submit';direct.value='direct';direct.textContent='Accept contract and pay 50% deposit';
 const explanation=document.createElement('p');explanation.setAttribute('aria-live','polite');
-button.before(sig.box,explanation);button.after(direct);f.addEventListener('input',refreshActions);refreshActions();
+button.textContent='Send custom project inquiry';button.before(sig.box,explanation);button.after(direct);f.addEventListener('input',refreshActions);refreshActions();

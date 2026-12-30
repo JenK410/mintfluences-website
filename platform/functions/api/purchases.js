@@ -29,7 +29,10 @@ export async function onRequestPost({request,env:e}){
    const v=await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify',{method:'POST',body:new URLSearchParams({secret:e.TURNSTILE_SECRET,response:d.token})});
    const check=await v.json();if(!check.success||check.hostname!==new URL(request.url).hostname||check.action!=='estimate')return reply({error:'Verification failed.'},400);
    if(!email(d.email)||typeof d.name!=='string'||!d.name.trim()||d.name.length>120||typeof d.phone!=='string'||!/^\+?[\d\s().-]{7,25}$/.test(d.phone)||typeof d.business!=='string'||!d.business.trim()||d.business.length>160||typeof d.timeline!=='string'||!d.timeline.trim()||d.timeline.length>500||!Array.isArray(d.features)||!d.features.length||new Set(d.features).size!==d.features.length||d.features.some(id=>!features.some(f=>f[0]===id)))return reply({error:'Check contact details, features and timeline.'},400);
-   const scope=d.features.map(id=>features.find(f=>f[0]===id)[1]).join(', ')+' | Timeline: '+d.timeline;
+   const inquiryFields=['goals','audience','requirements','aesthetics','content','existing','constraints'];
+   if(inquiryFields.some(k=>d[k]!==undefined&&(typeof d[k]!=='string'||d[k].length>1000)))return reply({error:'Check project details.'},400);
+   if(d.direct!==true&&(!d.goals?.trim()||!d.requirements?.trim()))return reply({error:'Describe your goals and functional requirements.'},400);
+   const scope=d.features.map(id=>features.find(f=>f[0]===id)[1]).join(', ')+' | Timeline: '+d.timeline+inquiryFields.filter(k=>d[k]?.trim()).map(k=>'\n'+k+': '+d[k].trim()).join('');
    if(d.direct===true&&d.features.filter(id=>basePackages.has(id)).length!==1)return reply({error:'Choose one base package for direct checkout.'},400);
    const direct=d.direct===true;
    if(direct&&(typeof d.signer!=='string'||d.signer.trim().length<2||d.signer.length>120))return reply({error:'A typed signature is required.'},400);
@@ -40,7 +43,7 @@ export async function onRequestPost({request,env:e}){
    if(!o){try{o=await insert({request_key:d.requestKey,email:d.email,contact_name:d.name,phone:d.phone,business:d.business,title:'Custom project estimate',scope,total_cents:estimate(d.features),kind:'Proposal',status:direct?'Accepted':'Draft',...(direct?{agreement_version:version,accepted_at:new Date().toISOString(),signer_name:d.signer.trim(),signed_agreement:agreement+'\\nScope: '+scope+'\\nTotal USD cents: '+estimate(d.features)}:{})})}catch{o=await get('request_key=eq.'+d.requestKey)}}
    if(!o||o.email!==d.email||o.scope!==scope||o.business!==d.business||o.status!==(direct?'Accepted':'Draft'))return reply({error:'Request changed. Start a new request.'},409);
    if(direct)return reply({url:await checkout(e,o)});
-   await mail(e,e.NOTIFY_EMAIL,'New custom project estimate','Review the requested scope in the owner dashboard. Order '+o.id+' · '+scope);
+   await mail(e,e.NOTIFY_EMAIL||'customerservice@mintfluences.com','New custom project inquiry','Review the requested scope in the owner dashboard. Order '+o.id+' · '+scope,'custom-inquiry-'+o.id);
    return reply({success:true,total:estimate(d.features)},201);
   }
   if(['proposal','charge','consultationOrder'].includes(d.action)){
