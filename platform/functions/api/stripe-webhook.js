@@ -12,9 +12,13 @@ export async function onRequestPost({request,env}){
   const s=event.data.object,after=s.metadata?.after_hours_id;
   if(after){
    if(s.payment_status!=='paid'||s.currency!=='usd'||s.amount_total!==10000||!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(after))return new Response('Ignored');
-   const headers={apikey:env.SUPABASE_SERVICE_KEY,Authorization:'Bearer '+env.SUPABASE_SERVICE_KEY,'Content-Type':'application/json'};
+   const headers={apikey:env.SUPABASE_SERVICE_KEY,Authorization:'Bearer '+env.SUPABASE_SERVICE_KEY,'Content-Type':'application/json',Prefer:'return=representation'};
    const r=await fetch(env.SUPABASE_URL+'/rest/v1/after_hours_requests?id=eq.'+after+'&stripe_session_id=eq.'+encodeURIComponent(s.id)+'&fee_cents=eq.10000',{method:'PATCH',headers,body:JSON.stringify({payment_status:'Paid',status:'Confirmed'})});
-   return new Response(r.ok?'OK':'Database unavailable',{status:r.ok?200:503});
+   if(!r.ok)return new Response('Database unavailable',{status:503});
+   const [item]=await r.json();if(!item)return new Response('Ignored');
+   if(!env.RESEND_API_KEY||!env.FROM_EMAIL)return new Response('Email unavailable',{status:503});
+   const mail=await fetch('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+env.RESEND_API_KEY,'Content-Type':'application/json','Idempotency-Key':'consultation-confirmed-'+after},body:JSON.stringify({from:env.FROM_EMAIL,to:[item.email],subject:'Your Mintfluences appointment is confirmed',text:'Payment received. Your consultation is confirmed for '+new Date(item.preferred_at).toLocaleString('en-US',{timeZone:'America/Chicago'})+' Central.'})});
+   return new Response(mail.ok?'OK':'Email unavailable',{status:mail.ok?200:503});
   }
   const id=s.metadata?.request_id;if(s.payment_status!=='paid'||s.currency!=='usd'||!Number.isSafeInteger(s.amount_total)||!/^[0-9a-f-]{36}$/i.test(id))return new Response('Ignored');
   const headers={apikey:env.SUPABASE_SERVICE_KEY,Authorization:'Bearer '+env.SUPABASE_SERVICE_KEY,'Content-Type':'application/json'};

@@ -53,9 +53,9 @@ function mountConsultations(){
     const row=document.createElement('p');row.textContent='After-hours · '+req.name+' · '+req.email+' · '+new Date(req.preferred_at).toLocaleString()+' · $100 · '+req.status+' · '+req.payment_status+' ';
     if(req.status==='Pending')for(const decision of ['Confirmed','Declined']){
      const b=document.createElement('button');b.textContent=decision==='Confirmed'?'Confirm and create checkout':'Decline';
-     b.onclick=async()=>{try{const result=await call({action:'afterHoursStatus',id:req.id,status:decision});if(result.checkoutUrl)status.textContent='Checkout link: '+result.checkoutUrl;await load()}catch(e){status.textContent=e.message}};row.append(b)
+     b.onclick=async()=>{b.disabled=true;try{const result=await call({action:'afterHoursStatus',id:req.id,status:decision});if(result.checkoutUrl)status.textContent=result.emailSent?'Checkout email sent.':'Checkout created. Email failed; use Resend checkout.';await load()}catch(e){status.textContent=e.message;b.disabled=false}};row.append(b)
     }
-    if(req.checkout_url&&req.payment_status==='Unpaid'){const a=document.createElement('a');a.href=req.checkout_url;a.textContent='Checkout link';row.append(a)}
+    if(req.checkout_url&&req.payment_status==='Unpaid'){const a=document.createElement('a');a.href=req.checkout_url;a.textContent='Checkout link';row.append(a);const resend=document.createElement('button');resend.textContent='Resend checkout';resend.onclick=async()=>{resend.disabled=true;try{await call({action:'resendCheckout',id:req.id});status.textContent='Checkout email sent.'}catch(e){status.textContent=e.message}finally{resend.disabled=false}};row.append(resend)}
     list.append(row)
    }
    for(const req of data.requests){

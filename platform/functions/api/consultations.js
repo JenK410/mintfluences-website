@@ -8,8 +8,11 @@ async function owner(request,e){
  return r.ok&&(await r.json()).id===e.OWNER_USER_ID;
 }
 async function notify(e,to,subject,body){
- if(!e.RESEND_API_KEY||!e.FROM_EMAIL||!to)return;
- await fetch('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+e.RESEND_API_KEY,'Content-Type':'application/json'},body:JSON.stringify({from:e.FROM_EMAIL,to:[to],subject,text:body})}).catch(()=>{});
+ if(!e.RESEND_API_KEY||!e.FROM_EMAIL||!to)return false;
+ try{
+  const r=await fetch('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+e.RESEND_API_KEY,'Content-Type':'application/json'},body:JSON.stringify({from:e.FROM_EMAIL,to:[to],subject,text:body})});
+  return r.ok;
+ }catch{return false}
 }
 export async function onRequestGet({env:e}){
  if(!e.SUPABASE_URL||!e.SUPABASE_SERVICE_KEY)return reply({error:'Scheduling unavailable.'},503);
@@ -35,6 +38,14 @@ export async function onRequestPost({request,env:e}){
     const [a,b,c]=await Promise.all([fetch(base+'consultation_slots?order=starts_at.asc',{headers}),fetch(base+'consultations?order=created_at.desc&limit=200',{headers}),fetch(base+'after_hours_requests?order=created_at.desc&limit=200',{headers})]);
     if(!a.ok||!b.ok||!c.ok)throw Error();return reply({slots:await a.json(),requests:await b.json(),afterHours:await c.json()});
    }
+   if(d.action==='resendCheckout'&&uuid.test(d.id||'')){
+    const r=await fetch(base+'after_hours_requests?id=eq.'+d.id+'&status=eq.Pending',{headers});
+    if(!r.ok)return reply({error:'Unable to load request.'},503);
+    const [item]=await r.json();
+    if(!item||!/^https:\/\/checkout\.stripe\.com\//.test(item.checkout_url||''))return reply({error:'No pending checkout found.'},404);
+    const sent=await notify(e,item.email,'Your Mintfluences consultation checkout','Complete the $100 payment to confirm your after-hours appointment: '+item.checkout_url);
+    return sent?reply({success:true}):reply({error:'Email could not be sent. Please retry.'},503);
+   }
    if(d.action==='afterHoursStatus'&&uuid.test(d.id||'')&&['Confirmed','Declined'].includes(d.status)){
     const target=base+'after_hours_requests?id=eq.'+d.id;
     if(d.status==='Declined'){
@@ -54,8 +65,8 @@ export async function onRequestPost({request,env:e}){
     const session=await checkout.json();
     const saved=await fetch(target+'&status=eq.Pending',{method:'PATCH',headers,body:JSON.stringify({stripe_session_id:session.id,checkout_url:session.url})});
     if(!saved.ok)return reply({error:'Unable to save checkout. Retry to recover it.'},503);
-    await notify(e,item.email,'Your Mintfluences consultation','Your after-hours consultation has been approved. Pay the $100 fee here: '+session.url);
-    return reply({success:true,checkoutUrl:session.url});
+    const emailSent=await notify(e,item.email,'Your Mintfluences consultation checkout','Your after-hours consultation request has been approved. Complete the $100 payment to confirm your appointment: '+session.url);
+    return reply({success:true,checkoutUrl:session.url,emailSent});
    }
    if(d.action==='slot'){
     const start=Date.parse(d.start),end=Date.parse(d.end);
