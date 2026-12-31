@@ -1,6 +1,8 @@
 const form=document.querySelector('#inquiry');
 if(form){
  const steps=[...form.querySelectorAll('fieldset')], back=form.querySelector('#back'), next=form.querySelector('#next'), submit=form.querySelector('#submit'), status=form.querySelector('#form-status');
+ const launch=form.elements.launch;
+ if(launch){launch.addEventListener('click',()=>{try{launch.showPicker?.()}catch{}})}
  let step=0,widget,submissionId=crypto.randomUUID();
  function show(){steps.forEach((s,i)=>s.hidden=i!==step);back.hidden=step===0;next.hidden=step===steps.length-1;submit.hidden=step!==steps.length-1}
  back.onclick=()=>{step=Math.max(0,step-1);show()};
