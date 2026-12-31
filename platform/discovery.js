@@ -1,5 +1,10 @@
 const root=document.querySelector('#discovery-form'),status=document.querySelector('#discovery-status');
 if(root){
+ const params=new URLSearchParams(location.search);
+ if(params.get('inquiry')==='received'){
+  const notice=document.createElement('p');notice.setAttribute('role','status');notice.className='notice';
+  notice.textContent='Your inquiry was received. Choose an available time below to schedule your discovery consultation.';root.before(notice);
+ }
  const kind=root.elements.kind,slots=root.elements.start;
  async function load(){slots.replaceChildren(new Option('Choose available time',''));try{
   const r=await fetch('/api/discovery?kind='+kind.value);const j=await r.json();if(!r.ok)throw Error(j.error);
@@ -13,3 +18,4 @@ if(root){
   if(j.url){location.assign(j.url);return}status.textContent='Consultation confirmed. Check your email for details.';root.reset();await load();
  }catch(err){status.textContent=err.message}finally{b.disabled=false;window.turnstile?.reset()}};
 }
+
