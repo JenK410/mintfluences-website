@@ -11,6 +11,13 @@ export async function onRequestPost({request,env:e}){
  if(!sig.some(([k,v])=>k==='v1'&&equal(v)))return new Response('Invalid signature',{status:400});
  try{
   const event=JSON.parse(raw);if(Boolean(event.livemode)!==stripe.live)return new Response('Ignored');
+  if(['customer.subscription.updated','customer.subscription.deleted','invoice.payment_failed','invoice.paid'].includes(event.type)){
+   const obj=event.data.object,h=db(e),b=base(e),sub=event.type.startsWith('customer.')?obj.id:obj.subscription||obj.parent?.subscription_details?.subscription;
+   if(typeof sub!=='string')return new Response('Ignored');const rows=await fetch(b+'development_maintenance?stripe_subscription=eq.'+encodeURIComponent(sub),{headers:h});if(!rows.ok)throw Error();const [m]=await rows.json();if(!m)return new Response('Ignored');
+   const status=event.type==='customer.subscription.deleted'?'Cancelled':event.type==='invoice.payment_failed'?'Payment failed':event.type==='customer.subscription.updated'?(obj.status==='active'?'Active':obj.status):'Active';
+   const renewal=obj.current_period_end||obj.lines?.data?.[0]?.period?.end;const r=await fetch(b+'development_maintenance?id=eq.'+m.id,{method:'PATCH',headers:h,body:JSON.stringify({status,...(renewal?{renewal_at:new Date(renewal*1000).toISOString()}:{})})});if(!r.ok)throw Error();
+   if(event.type==='invoice.payment_failed'){const q=await fetch(b+'client_projects?id=eq.'+m.project_id+'&select=client_user_id',{headers:h});const [p]=q.ok?await q.json():[];if(p)await brandedMail(e,e.NOTIFY_EMAIL,'Maintenance payment failed','Project '+m.project_id+' requires billing review.','maintenance-failure-'+obj.id)}return new Response('OK');
+  }
   if(['charge.refunded','charge.dispute.created','charge.dispute.closed'].includes(event.type)){
    const obj=event.data.object,h=db(e),b=base(e);let intent=obj.payment_intent;
    if(!intent&&obj.charge&&typeof obj.charge==='string'){const charge=await fetch('https://api.stripe.com/v1/charges/'+encodeURIComponent(obj.charge),{headers:{Authorization:'Bearer '+stripe.key}});if(!charge.ok)throw Error();intent=(await charge.json()).payment_intent}
