@@ -17,11 +17,30 @@ function initDiscovery(root,status,application=false){
   notice.textContent='Your inquiry was received. Choose an available time below to schedule your discovery consultation.';root.before(notice);
  }
  const kind=root.elements.kind,slots=root.elements.start;
- async function load(){slots.replaceChildren(new Option('Choose available time',''));try{
+ const dateLabel=document.createElement('label');dateLabel.textContent='Consultation date';
+ const date=document.createElement('select');date.required=true;dateLabel.append(date);
+ slots.closest('label').before(dateLabel);
+ let available=[],request=0;
+ const dayKey=s=>{const d=new Date(s);return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')};
+ function times(){
+  slots.replaceChildren(new Option('Choose a time',''));
+  for(const s of available.filter(s=>dayKey(s)===date.value)){
+   slots.add(new Option(new Date(s).toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit',timeZoneName:'short'}),s));
+  }
+  slots.disabled=!date.value||slots.options.length<2;
+ }
+ date.onchange=times;
+ async function load(){const current=++request;available=[];date.replaceChildren(new Option('Choose a date',''));date.disabled=true;times();try{
   const r=await fetch('/api/discovery?kind='+kind.value);const j=await r.json();if(!r.ok)throw Error(j.error);
-  for(const s of j.slots)slots.add(new Option(new Date(s).toLocaleString()+' · your local time',s));
-  status.textContent=j.slots.length?'':'No available times. Please check again later.';
- }catch(e){status.textContent=e.message}}
+  if(current!==request)return;
+  available=j.slots;
+  for(const key of [...new Set(available.map(dayKey))]){
+   const sample=available.find(s=>dayKey(s)===key);
+   date.add(new Option(new Date(sample).toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric',year:'numeric'}),key));
+  }
+  date.disabled=!available.length;
+  status.textContent=available.length?'Dates and times are shown in your local timezone.':'No available times. Please check again later.';
+ }catch(e){if(current===request)status.textContent=e.message}}
  kind.onchange=load;load();
  root.onsubmit=async e=>{e.preventDefault();const b=root.querySelector('button');b.disabled=true;try{
   const data=Object.fromEntries(new FormData(root));data.token=application?window.applicationDiscoveryToken:window.discoveryToken;
