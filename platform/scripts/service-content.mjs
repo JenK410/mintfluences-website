@@ -32,7 +32,7 @@ export function serviceBody(n,t,d,section,link,cta) {
  +infra+section('Investment','Applicable packages','<p>'+price+'. Final pricing depends on scope and integrations.</p>'+link('/pricing/','View pricing →'))
  +section('Related work','Project example',`<a class="service-example" href="/portfolio/${slug}/"><img src="/media/${example.dir}/hero.webp" alt="${project} website preview" loading="lazy" width="480" height="270"><span><small>${example.type}</small><strong>${project}</strong><span class="text-link">View case study →</span></span></a>`)
  +section('Questions','Frequently asked questions','<details class="faq"><summary>Are third-party fees included?</summary><p>External subscriptions, hosting and processing fees are separate unless included in your proposal.</p></details><details class="faq"><summary>How do we begin?</summary><p>Share your requirements in the project inquiry. We will review the scope before proposing deliverables and timing.</p></details>')
- +section('Next steps','Start your project',`<p>Share your requirements or book a discovery consultation. Your personalized quote and agreement follow the consultation.</p><div class="actions">`+link('/start/?service='+encodeURIComponent(n),'Submit an inquiry','btn')+link('/contact/?service='+encodeURIComponent(n)+'#discovery','Schedule a consultation','btn outline')+'</div>');
+ +section('Next steps','Start your project',`<p>Share your requirements and schedule your discovery consultation in one application.</p><div class="actions">`+link('/start/?service='+encodeURIComponent(n),'Apply &amp; schedule consultation','btn')+'</div>');
 }
 
 
