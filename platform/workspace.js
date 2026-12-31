@@ -31,6 +31,9 @@
   await clientApi({action:'claim'});const data=await api({action:'list'});panel.replaceChildren();panel.append(element('h2','Projects'));
   for(const p of data.projects){
    const box=element('article','');box.append(element('h3',p.title),element('p',p.status+' · '+p.summary));
+   const stages=['Planning','In progress','Review','Complete','Maintenance'];
+   const progress=element('ol','');progress.setAttribute('aria-label','Project checkpoints');
+   for(const stage of stages){const item=element('li',stage);if(stage===p.status)item.setAttribute('aria-current','step');progress.append(item)}box.append(progress);
    for(const item of data.items.filter(x=>x.project_id===p.id)){
     const line=element('p',item.kind+' · '+item.body);
     if(item.kind==='File'){
@@ -86,3 +89,4 @@
   }catch(err){status.textContent=err.message}
  };
 })();
+
