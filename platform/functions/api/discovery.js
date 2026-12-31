@@ -1,3 +1,4 @@
+import {inquiryPreview} from '../_lib/inquiry-preview.js';
 import {recurringWindows} from '../../scheduling-rules.js';
 import {stripeConfig} from '../_lib/stripe-config.js';
 import {db,base,owner,email,uuid,token,reply,origin} from '../_lib/purchases.js';
@@ -64,7 +65,13 @@ export async function onRequestPost({request,env:e}){
   const windows=await get('consultation_slots?enabled=eq.true');
   if(!windows.some(w=>t>=Date.parse(w.starts_at)&&end<=Date.parse(w.ends_at)&&(t-Date.parse(w.starts_at))%1800000===0))return reply({error:'Time unavailable.'},409);
   if(d.inquiryId&&!uuid.test(d.inquiryId))return reply({error:'Invalid inquiry.'},400);
-  const [lead]=await get('inquiries?email=eq.'+encodeURIComponent(d.email.trim().toLowerCase())+'&order=created_at.desc&limit=1');
+  let lead=null;
+  if(d.inquiryId){
+   if(!uuid.test(d.inquiryId)||!uuid.test(d.submissionId||''))return reply({error:'Invalid application.'},400);
+   const [candidate]=await get('inquiries?id=eq.'+d.inquiryId+'&submission_id=eq.'+d.submissionId+'&email=eq.'+encodeURIComponent(d.email.trim().toLowerCase()));
+   if(!candidate)return reply({error:'Application details do not match.'},400);
+   lead=candidate;
+  }
   if(kind==='strategy'&&(!stripeConfig(e)))return reply({error:'Paid scheduling is not configured.'},503);
   const [booking]=await save('discovery_bookings',{email:d.email.trim().toLowerCase(),name:d.name.trim(),kind,hold_expires_at:kind==='strategy'?new Date(Date.now()+32*60000).toISOString():null,inquiry_id:lead?.id||null,starts_at:new Date(t).toISOString(),ends_at:new Date(end).toISOString(),blocked_until:new Date(blocked).toISOString(),status:kind==='discovery'?'Confirmed':'Pending'});
   if(kind==='strategy'){
@@ -74,8 +81,20 @@ export async function onRequestPost({request,env:e}){
    if(!r.ok){await save('discovery_bookings?id=eq.'+booking.id,{status:'Cancelled'},'PATCH');return reply({error:'Checkout unavailable. Contact the owner.'},503)}
    const session=await r.json();await save('discovery_bookings?id=eq.'+booking.id,{stripe_session:session.id},'PATCH');return reply({url:session.url})
   }
-  await brandedMail(e,e.NOTIFY_EMAIL,'New consultation','Booking '+booking.id+' · '+booking.email,'owner-booking-'+booking.id);
-  await brandedMail(e,booking.email,'Consultation scheduled','Your discovery consultation is scheduled for '+booking.starts_at+'. Manage: '+origin+'/booking/?token='+booking.token,'booking-'+booking.id);
+  await sendBookingApplication(e,booking,lead);
   return reply({success:true});
  }catch(err){return reply({error:err.message||'Booking failed.'},409)}
 }
+
+export async function sendBookingApplication(e,booking,lead){
+ const when=new Intl.DateTimeFormat('en-US',{dateStyle:'full',timeStyle:'short',timeZone:'America/Chicago'}).format(new Date(booking.starts_at))+' Central Time';
+ const manage=origin+'/booking/?token='+booking.token;
+ const ownerText='Consultation: '+when+'\nType: '+booking.kind+'\nClient: '+booking.email+'\nBooking: '+booking.id+(lead?'\n\n'+inquiryPreview(lead):'');
+ const clientText='Your discovery consultation is confirmed for '+when+'.'+(lead?' Your project inquiry for '+lead.business+' has also been received.':'')+'\nManage your booking: '+manage;
+ const results=await Promise.all([
+  brandedMail(e,e.NOTIFY_EMAIL||'customerservice@mintfluences.com','Mintfluences inquiry and consultation',ownerText,'owner-booking-'+booking.id),
+  brandedMail(e,booking.email,'Mintfluences application and consultation confirmation',clientText,'booking-'+booking.id)
+ ]);
+ return results;
+}
+
