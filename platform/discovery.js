@@ -1,5 +1,13 @@
-const root=document.querySelector('#discovery-form'),status=document.querySelector('#discovery-status');
-if(root){
+window.initApplicationScheduling=()=>{
+ const host=document.querySelector('#application-scheduling');if(!host||host.dataset.ready)return;
+ host.dataset.ready='true';
+ const root=host.querySelector('form'),status=host.querySelector('[role=status]');
+ if(window.turnstile)window.renderApplicationWidget?.();
+ else {const script=document.createElement('script');script.src='https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';script.onload=()=>window.renderApplicationWidget?.();document.head.append(script)}
+ initDiscovery(root,status,true);
+};
+function initDiscovery(root,status,application=false){
+ if(!root)return;
  const params=new URLSearchParams(location.search);
  if(params.get('inquiry')==='received'){
   const notice=document.createElement('p');notice.setAttribute('role','status');notice.className='notice';
@@ -13,9 +21,10 @@ if(root){
  }catch(e){status.textContent=e.message}}
  kind.onchange=load;load();
  root.onsubmit=async e=>{e.preventDefault();const b=root.querySelector('button');b.disabled=true;try{
-  const data=Object.fromEntries(new FormData(root));data.token=window.discoveryToken;
+  const data=Object.fromEntries(new FormData(root));data.token=application?window.applicationDiscoveryToken:window.discoveryToken;
   const r=await fetch('/api/discovery',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});const j=await r.json();if(!r.ok)throw Error(j.error);
   if(j.url){location.assign(j.url);return}status.textContent='Consultation confirmed. Check your email for details.';root.reset();await load();
- }catch(err){status.textContent=err.message}finally{b.disabled=false;window.turnstile?.reset()}};
+ }catch(err){status.textContent=err.message}finally{b.disabled=false;window.turnstile?.reset(application?window.applicationWidget:undefined)}};
 }
+initDiscovery(document.querySelector('#discovery-form'),document.querySelector('#discovery-status'));
 
