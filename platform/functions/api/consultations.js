@@ -87,6 +87,7 @@ export async function onRequestPost({request,env:e}){
    }
    return reply({error:'Invalid action.'},400);
   }
+  return reply({error:'Please use the discovery consultation scheduler.'},403);
   if(!e.TURNSTILE_SECRET)return reply({error:'Scheduling unavailable.'},503);
   if(!await allowed(request,e,'consultation',5))return reply({error:'Please try again later.'},429);
   if((!d.afterHours&&!uuid.test(d.slot||''))||typeof d.name!=='string'||!d.name.trim()||d.name.length>120||typeof d.phone!=='string'||!/^\+?[\d\s().-]{7,25}$/.test(d.phone)||typeof d.email!=='string'||d.email.length>254||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.email)||typeof d.token!=='string')return reply({error:'Check your details.'},400);

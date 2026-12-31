@@ -8,7 +8,8 @@ export async function onRequestPost({request,env:e}){
   const d=await request.json(),b=base(e),h=db(e);
   const get=async filter=>{const r=await fetch(b+'purchase_orders?'+filter,{headers:h});if(!r.ok)throw Error('Unable to load order.');return (await r.json())[0]};
   const insert=async data=>{const r=await fetch(b+'purchase_orders',{method:'POST',headers:h,body:JSON.stringify(data)});if(!r.ok)throw Error('Unable to save order.');return (await r.json())[0]};
-  if(d.action==='package'){
+  if(d.action==='package')return reply({error:'Direct purchasing is closed. Request a consultation.'},403);
+  if(d.action==='package-disabled-legacy'){
    if(!await allowed(request,e,'package',8))return reply({error:'Please try again later.'},429);
    if(!e.TURNSTILE_SECRET||typeof d.token!=='string')return reply({error:'Verification unavailable.'},503);
    const v=await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify',{method:'POST',body:new URLSearchParams({secret:e.TURNSTILE_SECRET,response:d.token})});
@@ -23,6 +24,7 @@ export async function onRequestPost({request,env:e}){
    if(!o||o.email!==d.email.trim()||o.business!==d.business.trim()||o.scope!==scope||Number(o.total_cents)!==total||o.status!=='Accepted')return reply({error:'Order already exists or changed. Start a new request.'},409);
    return reply({url:await checkout(e,o)});
   }
+  if(d.action==='estimate'&&d.direct===true)return reply({error:'A consultation and approved quote are required.'},403);
   if(d.action==='estimate'){
    if(!await allowed(request,e,'estimate',8))return reply({error:'Please try again later.'},429);
    if(!e.TURNSTILE_SECRET||typeof d.token!=='string')return reply({error:'Verification unavailable.'},503);
@@ -53,6 +55,7 @@ export async function onRequestPost({request,env:e}){
    await mail(e,e.NOTIFY_EMAIL||'customerservice@mintfluences.com','New custom project inquiry','Review the requested scope in the owner dashboard. Order '+o.id+' · '+scope,'custom-inquiry-'+o.id);
    return reply({success:true,total:estimate(d.features)},201);
   }
+  if(['proposal','charge','consultationOrder'].includes(d.action))return reply({error:'Use the consultation-first development workspace.'},403);
   if(['proposal','charge','consultationOrder'].includes(d.action)){
    if(!await owner(request,e))return reply({error:'Owner access required.'},401);
    const kind=['proposal','consultationOrder'].includes(d.action)?'Proposal':d.kind;
@@ -175,6 +178,7 @@ export async function onRequestPost({request,env:e}){
     return reply({title:o.title,scope:o.scope,total:o.total_cents,kind:o.kind,status:o.status,version,agreement,booking,due:o.due_at});
    }
    if(d.action==='accept'){
+    if(!o.accepted_at||!o.signed_agreement)return reply({error:'New projects require a completed consultation and approved quote.'},403);
     if(d.accept!==true||d.version!==version||typeof d.signer!=='string'||d.signer.trim().length<2||d.signer.length>120||o.status==='Paid'||o.kind==='Proposal'&&o.agreement_version!==version)return reply({error:'Agreement signature required or order unavailable.'},409);
     const r=await fetch(b+'purchase_orders?id=eq.'+o.id+'&status=in.(Draft,Accepted)',{method:'PATCH',headers:h,body:JSON.stringify({status:'Accepted',agreement_version:version,accepted_at:o.accepted_at||new Date().toISOString(),signer_name:d.signer.trim(),signed_agreement:agreement+'\\nScope: '+o.scope+'\\nTotal USD cents: '+o.total_cents})});
     if(!r.ok)return reply({error:'Unable to record approval.'},503);
@@ -189,3 +193,5 @@ export async function onRequestPost({request,env:e}){
   return reply({error:'Unknown action.'},400);
  }catch(err){return reply({error:err.message||'Purchase unavailable.'},503)}
 }
+
+

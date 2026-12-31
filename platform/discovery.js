@@ -1,0 +1,15 @@
+const root=document.querySelector('#discovery-form'),status=document.querySelector('#discovery-status');
+if(root){
+ const kind=root.elements.kind,slots=root.elements.start;
+ async function load(){slots.replaceChildren(new Option('Choose available time',''));try{
+  const r=await fetch('/api/discovery?kind='+kind.value);const j=await r.json();if(!r.ok)throw Error(j.error);
+  for(const s of j.slots)slots.add(new Option(new Date(s).toLocaleString()+' · your local time',s));
+  status.textContent=j.slots.length?'':'No available times. Please check again later.';
+ }catch(e){status.textContent=e.message}}
+ kind.onchange=load;load();
+ root.onsubmit=async e=>{e.preventDefault();const b=root.querySelector('button');b.disabled=true;try{
+  const data=Object.fromEntries(new FormData(root));data.token=window.discoveryToken;
+  const r=await fetch('/api/discovery',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});const j=await r.json();if(!r.ok)throw Error(j.error);
+  if(j.url){location.assign(j.url);return}status.textContent='Consultation confirmed. Check your email for details.';root.reset();await load();
+ }catch(err){status.textContent=err.message}finally{b.disabled=false;window.turnstile?.reset()}};
+}
