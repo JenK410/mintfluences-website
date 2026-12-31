@@ -12,7 +12,7 @@ export async function onRequestPost({request,env:e}){
   if(['view','approve','sign'].includes(action)){
    if(!token.test(d.token||''))return reply({error:'Invalid link.'},404);
    const [q]=await get('development_quotes?token=eq.'+d.token);
-   if(!q||q.status==='Draft')return reply({error:'Quote unavailable.'},404);
+   if(!q||['Draft','Withdrawn'].includes(q.status))return reply({error:'Quote unavailable.'},404);
    if(action==='view')return reply({quote:{name:q.client_name,business:q.business,scope:q.scope,exclusions:q.exclusions,items:q.items,base_cents:q.base_cents,total_cents:q.total_cents,credit_cents:q.credit_cents,schedule:q.schedule,revisions:q.revisions,completion_date:q.completion_date,expires_at:q.expires_at,status:q.status,agreement:q.agreement_text}});
    if(Date.parse(q.expires_at)<Date.now())return reply({error:'Quote expired.'},409);
    if(action==='approve'&&q.status==='Sent'&&d.accept===true){
@@ -34,6 +34,8 @@ export async function onRequestPost({request,env:e}){
    const [quotes,bookings,eligibility,payments,delivery,auditLog]=await Promise.all(['development_quotes?order=created_at.desc','discovery_bookings?order=starts_at.desc','development_eligibility','development_payments?order=created_at.desc','delivery_history?order=created_at.desc&limit=100','development_audit?order=created_at.desc&limit=100'].map(get));
    return reply({quotes,bookings,eligibility,payments,delivery,audit: auditLog});
   }
+  if(action==='withdraw'&&uuid.test(d.id||'')){const rows=await save('development_quotes?id=eq.'+d.id+'&status=in.(Draft,Sent)',{status:'Withdrawn',withdrawn_at:new Date().toISOString()},'PATCH');if(!rows.length)return reply({error:'Only unsigned quotes may be withdrawn.'},409);await audit(e,'Quote withdrawn',d.id);return reply({success:true})}
+  if(action==='referral'){if(!email(d.email)||typeof d.referrer!=='string'||!d.referrer.trim()||!Number.isInteger(d.bps)||d.bps<0||d.bps>10000)return reply({error:'Invalid referral.'},400);const r=await fetch(b+'development_referrals?on_conflict=email',{method:'POST',headers:{...h,Prefer:'resolution=merge-duplicates,return=representation'},body:JSON.stringify({email:d.email.toLowerCase(),referrer:d.referrer.slice(0,160),approved:d.approved===true,discount_bps:d.bps,expires_at:d.expires||null})});if(!r.ok)throw Error('Referral save failed.');await audit(e,'Referral updated',d.email);return reply({success:true})}
   if(action==='eligibility'){
    if(!email(d.email))return reply({error:'Invalid email.'},400);
    const r=await fetch(b+'development_eligibility?on_conflict=email',{method:'POST',headers:{...h,Prefer:'resolution=merge-duplicates,return=representation'},body:JSON.stringify({email:d.email.trim().toLowerCase(),referral:d.referral===true,loyalty:d.loyalty===true,strategy_credit:d.strategyCredit===true,updated_at:new Date().toISOString()})});
@@ -41,16 +43,18 @@ export async function onRequestPost({request,env:e}){
   }
   if(action==='draft'||action==='send'){
    if(!email(d.email)||typeof d.name!=='string'||!d.name.trim()||typeof d.business!=='string'||!d.business.trim()||typeof d.scope!=='string'||!d.scope.trim()||!Number.isFinite(Date.parse(d.expires))||Date.parse(d.expires)<=Date.now())return reply({error:'Complete client, scope and expiration details.'},400);
-   const [booking]=await get('discovery_bookings?email=eq.'+encodeURIComponent(d.email.toLowerCase())+'&kind=eq.discovery&status=eq.Completed&limit=1');
-   if(!booking)return reply({error:'Complete the client’s discovery consultation first.'},409);
+   const [booking]=await get('discovery_bookings?email=eq.'+encodeURIComponent(d.email.toLowerCase())+'&status=eq.Completed&limit=1');
+   if(!booking&&action==='send')return reply({error:'Complete the client’s discovery consultation first.'},409);
    const [elig]=await get('development_eligibility?email=eq.'+encodeURIComponent(d.email.toLowerCase()));
+   const [ref]=await get('development_referrals?email=eq.'+encodeURIComponent(d.email.toLowerCase())+'&approved=eq.true&limit=1');
+   const eligibility={...elig,referral:!!ref&&(!ref.expires_at||Date.parse(ref.expires_at)>Date.now()),discount_bps:ref?.discount_bps||0};
    const count=await get('rpc/launch_count');
    const [strategy]=await get('discovery_bookings?email=eq.'+encodeURIComponent(d.email.toLowerCase())+'&kind=eq.strategy&status=eq.Completed&paid_at=not.is.null&limit=1');
    const used=await get('development_quotes?email=eq.'+encodeURIComponent(d.email.toLowerCase())+'&credit_cents=gt.0&status=in.(Signed,Deposit%20Paid)&limit=1');
-   const computed=quoteTotal({packageId:d.packageId,items:d.items||[],schedule:d.schedule,strategyEligible:!!strategy&&!used.length},{...elig,launch:true},Number(count));
-   const row={email:d.email.toLowerCase(),client_name:d.name.trim().slice(0,120),business:d.business.trim().slice(0,160),package_id:d.packageId,tier:computed.price.tier,base_cents:computed.price.cents,items:d.items||[],scope:d.scope.slice(0,5000),exclusions:String(d.exclusions||'').slice(0,3000),revisions:Math.max(0,Math.min(20,Math.trunc(Number(d.revisions ?? 2)))),completion_date:d.completion||null,expires_at:d.expires,schedule:computed.schedule,credit_cents:computed.credit,total_cents:computed.total,status:action==='send'?'Sent':'Draft'};
+   const computed=quoteTotal({packageId:d.packageId,items:d.items||[],schedule:d.schedule,strategyEligible:!!strategy&&!used.length},{...eligibility,launch:true},Number(count));
+   const row={quote_reference:'MF-Q-'+crypto.randomUUID().slice(0,8).toUpperCase(),agreement_version:'2026-12',email:d.email.toLowerCase(),client_name:d.name.trim().slice(0,120),business:d.business.trim().slice(0,160),package_id:d.packageId,tier:computed.price.tier,base_cents:computed.price.cents,items:d.items||[],scope:d.scope.slice(0,5000),exclusions:String(d.exclusions||'').slice(0,3000),revisions:Math.max(0,Math.min(20,Math.trunc(Number(d.revisions ?? 2)))),completion_date:d.completion||null,expires_at:d.expires,schedule:computed.schedule,credit_cents:computed.credit,total_cents:computed.total,status:action==='send'?'Sent':'Draft'};
    let q;
-   if(d.id&&uuid.test(d.id)){const rows=await save('development_quotes?id=eq.'+d.id+'&status=in.(Draft,Sent)',row,'PATCH');q=rows[0];if(!q)return reply({error:'Accepted quotes cannot be edited.'},409)}
+   if(d.id&&uuid.test(d.id)){const [prior]=await get('development_quotes?id=eq.'+d.id);if(!prior||!['Draft','Sent'].includes(prior.status))return reply({error:'Accepted quotes cannot be edited.'},409);await save('development_quote_versions',{quote_id:prior.id,snapshot:prior});row.quote_reference=prior.quote_reference;row.version=prior.version+1;const rows=await save('development_quotes?id=eq.'+d.id+'&status=in.(Draft,Sent)',row,'PATCH');q=rows[0];if(!q)return reply({error:'Accepted quotes cannot be edited.'},409)}
    else [q]=await save('development_quotes',row);
    await audit(e,action==='send'?'Quote sent':'Quote drafted',q.id);
    const url=origin+'/quote/?token='+q.token;

@@ -3,10 +3,10 @@ import {developmentPlans,priceFor,installments} from '../operations.js';
 import {quoteTotal} from '../functions/_lib/operations.js';
 import {stripeConfig} from '../functions/_lib/stripe-config.js';
 test('launch, standard and nonstacking eligibility',()=>{
- assert.equal(developmentPlans.length,12);
+ assert.equal(developmentPlans.length,14);
  assert.equal(priceFor('landing',{launch:true},4).cents,39900);
  assert.equal(priceFor('landing',{launch:true},5).cents,49900);
- assert.equal(priceFor('essential',{launch:true,referral:true,loyalty:true},0).cents,74900);
+ assert.equal(priceFor('essential',{launch:true,referral:true,discount_bps:1000,loyalty:true},0).cents,74900);
  assert.equal(priceFor('premium',{referral:true,loyalty:true},5).cents,212415);
 });
 test('credits and installment rounding',()=>{
@@ -20,3 +20,4 @@ test('Stripe mode requires matching keys and webhook',()=>{
  assert.equal(stripeConfig({}),null);
  assert.equal(stripeConfig({DEVELOPMENT_STRIPE_MODE:'test',STRIPE_TEST_ENABLED:'true',STRIPE_TEST_SECRET:'sk_test_example',STRIPE_TEST_WEBHOOK_SECRET:'whsec_example'}).live,false);
 });
+

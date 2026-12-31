@@ -1,14 +1,14 @@
 export const developmentPlans=[
  ['landing','Landing Page',399,499],['essential','Essential Business',749,999],['professional','Professional Website',1199,1499],['premium','Premium Website',1999,2499],['luxury','Luxury Website',2999,3499,true],
  ['ecommerce','Essential E-commerce',1499,1999],['professional-commerce','Professional E-commerce',2799,3499],['advanced-commerce','Advanced E-commerce',3999,4999],['bespoke','Bespoke E-commerce',5499,6999,true],
- ['custom-booking','Custom Booking',1999,2499],['advanced-booking','Advanced Booking',2999,3999],['management','Business Management System',4999,5999,true]
-].map(([id,name,launch,standard,plus=false])=>({id,name,launch:launch*100,standard:standard*100,plus}));
+ ['third-party-booking','Third-Party Booking Integration',1499,1499],['custom-booking','Custom Booking',1999,2499],['advanced-booking','Advanced Booking + Owner Portal',2999,3999],['management','Complete Business Management',4999,5999,true],['custom-app','Custom Web Applications',1499,1499,true]
+].map(([id,name,launch,standard,plus=false])=>({id,name,launch:launch*100,standard:standard*100,plus,range:id==='custom-app'?'$1,499–$9,999+':null,fixed:['third-party-booking','custom-app'].includes(id)}));
 export function priceFor(id,eligibility={},launchCount=5){
  const p=developmentPlans.find(x=>x.id===id);if(!p)throw Error('Unknown package');
  const choices=[{tier:'standard',cents:p.standard}];
- if(eligibility.launch&&launchCount<5)choices.push({tier:'launch',cents:p.launch});
- if(eligibility.referral)choices.push({tier:'referral',cents:Math.round(p.standard*.9)});
- if(eligibility.loyalty)choices.push({tier:'loyalty',cents:Math.round(p.standard*.85)});
+ if(!p.fixed&&eligibility.launch&&launchCount<5)choices.push({tier:'launch',cents:p.launch});
+ if(!p.fixed&&eligibility.referral&&Number.isInteger(eligibility.discount_bps)&&eligibility.discount_bps>0&&eligibility.discount_bps<=10000)choices.push({tier:'referral',cents:Math.round(p.standard*(10000-eligibility.discount_bps)/10000)});
+ if(!p.fixed&&eligibility.loyalty)choices.push({tier:'loyalty',cents:Math.round(p.standard*.85)});
  return choices.reduce((a,b)=>b.cents<a.cents?b:a);
 }
 export const schedules={standard:[50,50],large:[40,30,30]};

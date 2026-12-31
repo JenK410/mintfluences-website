@@ -49,10 +49,10 @@ export const features=[
  ['rush','Rush delivery',0,'Adds 30% to scoped work, subject to availability. Owner quote required.']
 ];
 export const carePlans=[
- ['Essential',7900,'Basic websites','Uptime monitoring, routine maintenance, minor content updates and up to 30 minutes of support.'],
- ['Professional',14900,'Business websites and booking platforms','Essential features, database and integration monitoring, up to 2 hours of support and minor functionality updates.'],
- ['Advanced',29900,'E-commerce and custom applications','Professional features, payment and API monitoring, priority support and up to 4 hours of support.'],
- ['Dedicated',59900,'Complex platforms','Advanced features, ongoing development, performance optimization and up to 8 hours of support.']
+ ['Basic',7900,'Basic websites','Monitoring, monthly health review and 30 minutes of updates.'],
+ ['Standard',14900,'Business websites','Basic features and up to 90 minutes of updates.'],
+ ['Growth',29900,'Growing platforms','Standard features and up to 3 hours of updates.'],
+ ['Premium',59900,'Complex platforms','Growth features and up to 6 hours of updates.']
 ];
 export const estimate=ids=>{
  const base=ids.find(id=>basePackages.has(id));

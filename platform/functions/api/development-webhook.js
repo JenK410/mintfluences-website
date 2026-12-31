@@ -10,14 +10,22 @@ export async function onRequestPost({request,env:e}){
  const equal=a=>{if(!a||a.length!==hash.length)return false;let n=0;for(let i=0;i<a.length;i++)n|=a.charCodeAt(i)^hash.charCodeAt(i);return n===0};
  if(!sig.some(([k,v])=>k==='v1'&&equal(v)))return new Response('Invalid signature',{status:400});
  try{
-  const event=JSON.parse(raw);if(Boolean(event.livemode)!==stripe.live||!['checkout.session.completed','checkout.session.async_payment_succeeded'].includes(event.type))return new Response('Ignored');
+  const event=JSON.parse(raw);if(Boolean(event.livemode)!==stripe.live)return new Response('Ignored');
+  if(event.type==='checkout.session.expired'){
+   const session=event.data.object,h=db(e),b=base(e);
+   if(session.metadata?.discovery_id){await fetch(b+'discovery_bookings?id=eq.'+encodeURIComponent(session.metadata.discovery_id)+'&status=eq.Pending&stripe_session=eq.'+encodeURIComponent(session.id),{method:'PATCH',headers:h,body:JSON.stringify({status:'Expired'})})}
+   if(session.metadata?.development_payment_id){await fetch(b+'development_payments?id=eq.'+encodeURIComponent(session.metadata.development_payment_id)+'&status=eq.Requested&stripe_session=eq.'+encodeURIComponent(session.id),{method:'PATCH',headers:h,body:JSON.stringify({status:'Expired'})})}
+   return new Response('OK');
+  }
+  if(!['checkout.session.completed','checkout.session.async_payment_succeeded'].includes(event.type))return new Response('Ignored');
   const s=event.data.object;if(s.payment_status!=='paid'||s.currency!=='usd')return new Response('Ignored');
   const h=db(e),b=base(e),get=async p=>{const r=await fetch(b+p,{headers:h});if(!r.ok)throw Error();return r.json()};
   if(s.metadata?.discovery_id&&s.amount_total===2500){
    const [booking]=await get('discovery_bookings?id=eq.'+encodeURIComponent(s.metadata.discovery_id));
-   if(!booking||booking.stripe_session!==s.id)return new Response('Mismatch',{status:400});
+   if(!booking||booking.stripe_session!==s.id||!['Pending','Confirmed'].includes(booking.status))return new Response('Mismatch',{status:400});
    const r=await fetch(b+'discovery_bookings?id=eq.'+booking.id,{method:'PATCH',headers:h,body:JSON.stringify({status:'Confirmed',paid_at:new Date().toISOString()})});if(!r.ok)throw Error();
-   if(!await brandedMail(e,booking.email,'Strategy consultation confirmed','Payment received. Scheduled for '+booking.starts_at+'. Manage: '+origin+'/booking/?token='+booking.token,'strategy-confirm-'+booking.id))throw Error();
+   await brandedMail(e,e.NOTIFY_EMAIL,'Paid consultation confirmed','Booking '+booking.id,'owner-strategy-'+booking.id);
+   if(!await brandedMail(e,booking.email,'Extended discovery consultation confirmed','Payment received. Scheduled for '+booking.starts_at+'. Manage: '+origin+'/booking/?token='+booking.token,'strategy-confirm-'+booking.id))throw Error();
    return new Response('OK');
   }
   if(s.metadata?.development_payment_id){
