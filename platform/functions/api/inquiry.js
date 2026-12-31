@@ -21,9 +21,15 @@ export async function onRequestPost({request,env}){
   const verify=await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify',{method:'POST',body:new URLSearchParams({secret:env.TURNSTILE_SECRET,response:str('token',2048,true),remoteip:request.headers.get('CF-Connecting-IP')||''})});
   const v=await verify.json();if(!v.success||v.hostname!==new URL(request.url).hostname||v.action!=='inquiry')return reply('Verification failed. Please try again.',400);
   const db=await fetch(env.SUPABASE_URL+'/rest/v1/inquiries',{method:'POST',headers:{apikey:env.SUPABASE_SERVICE_KEY,Authorization:'Bearer '+env.SUPABASE_SERVICE_KEY,'Content-Type':'application/json',Prefer:'return=representation'},body:JSON.stringify(record)});
-  if(db.status===409)return Response.json({success:true},{status:200,headers:{'Cache-Control':'no-store'}});
+  if(db.status===409){
+   const existing=await fetch(env.SUPABASE_URL+'/rest/v1/inquiries?submission_id=eq.'+d.submissionId+'&select=id',{headers:{apikey:env.SUPABASE_SERVICE_KEY,Authorization:'Bearer '+env.SUPABASE_SERVICE_KEY}});
+   const [lead]=existing.ok?await existing.json():[];
+   if(!lead)return reply('Unable to recover inquiry. Please try again.',503);
+   return Response.json({success:true,inquiryId:lead.id},{status:200,headers:{'Cache-Control':'no-store'}});
+  }
   if(!db.ok)return reply('Unable to save inquiry. Please try again.',503);
   const [lead]=await db.json();
+  if(d.combined===true)return Response.json({success:true,inquiryId:lead.id},{status:201,headers:{'Cache-Control':'no-store'}});
   if(env.RESEND_API_KEY&&env.FROM_EMAIL){
    const send=async(to,subject,body,key)=>{
     try{return await sendEmail(env,to,subject,body,email,key)}
@@ -40,4 +46,5 @@ export async function onRequestPost({request,env}){
  }catch{return reply('Check your details and try again.',400)}
 }
 import {allowed} from '../_lib/rate.js';
+
 
