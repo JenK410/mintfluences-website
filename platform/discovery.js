@@ -26,7 +26,7 @@ function initDiscovery(root,status,application=false){
  root.onsubmit=async e=>{e.preventDefault();const b=root.querySelector('button');b.disabled=true;try{
   const data=Object.fromEntries(new FormData(root));data.token=application?window.applicationDiscoveryToken:window.discoveryToken;
   const r=await fetch('/api/discovery',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});const j=await r.json();if(!r.ok)throw Error(j.error);
-  if(j.url){location.assign(j.url);return}status.textContent='Consultation confirmed. Check your email for details.';root.reset();await load();
+  if(j.url){location.assign(j.url);return}status.textContent='Consultation confirmed. Check your email for details.';if(application){root.hidden=true;return}root.reset();await load();
  }catch(err){status.textContent=err.message}finally{b.disabled=false;window.turnstile?.reset(application?window.applicationWidget:undefined)}};
 }
 initDiscovery(document.querySelector('#discovery-form'),document.querySelector('#discovery-status'));
