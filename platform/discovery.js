@@ -2,8 +2,11 @@ window.initApplicationScheduling=()=>{
  const host=document.querySelector('#application-scheduling');if(!host||host.dataset.ready)return;
  host.dataset.ready='true';
  const root=host.querySelector('form'),status=host.querySelector('[role=status]');
- if(window.turnstile)window.renderApplicationWidget?.();
- else {const script=document.createElement('script');script.src='https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';script.onload=()=>window.renderApplicationWidget?.();document.head.append(script)}
+ fetch('/api/config').then(r=>r.json()).then(c=>{
+  if(!c.turnstileSiteKey)throw Error();
+  const render=()=>{window.applicationWidget=turnstile.render('#application-turnstile',{sitekey:c.turnstileSiteKey,action:'discovery',callback:t=>window.applicationDiscoveryToken=t})};
+  if(window.turnstile)render();else{const script=document.createElement('script');script.src='https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';script.onload=render;script.onerror=()=>status.textContent='Verification unavailable. Please reload and try again.';document.head.append(script)}
+ }).catch(()=>status.textContent='Verification unavailable. Please reload and try again.');
  initDiscovery(root,status,true);
 };
 function initDiscovery(root,status,application=false){
