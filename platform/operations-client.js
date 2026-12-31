@@ -19,7 +19,7 @@ if(root&&location.pathname.startsWith('/quote/')){
 if(root&&location.pathname.startsWith('/booking/')){
  const token=new URLSearchParams(location.search).get('token');const b=document.createElement('button');b.textContent='Cancel consultation';root.append(b);
  const select=document.createElement('select'),move=document.createElement('button');move.textContent='Reschedule consultation';root.append(select,move);
- for(const kind of ['discovery','strategy']){fetch('/api/discovery?kind='+kind).then(r=>r.json()).then(j=>{for(const t of j.slots||[])select.add(new Option(new Date(t).toLocaleString()+' · '+kind,t)}).catch(()=>{})}
+ for(const kind of ['discovery','strategy']){fetch('/api/discovery?kind='+kind).then(r=>r.json()).then(j=>{for(const t of j.slots||[])select.add(new Option(new Date(t).toLocaleString()+' · '+kind,t))}).catch(()=>{})}
  move.onclick=async()=>{try{await call('discovery',{action:'manage',operation:'reschedule',token,start:select.value});status.textContent='Consultation rescheduled.'}catch(e){status.textContent=e.message}};
  b.onclick=async()=>{try{await call('discovery',{action:'manage',operation:'cancel',token});status.textContent='Consultation cancelled.';b.disabled=true}catch(e){status.textContent=e.message}};
 }
