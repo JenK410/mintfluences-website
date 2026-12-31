@@ -18,7 +18,7 @@ function initDiscovery(root,status,application=false){
  }
  const kind=root.elements.kind,slots=root.elements.start;
  const dateLabel=document.createElement('label');dateLabel.textContent='Consultation date';
- const date=document.createElement('select');date.required=true;dateLabel.append(date);
+ const date=document.createElement('input');date.type='date';date.required=true;dateLabel.append(date);
  slots.closest('label').before(dateLabel);
  let available=[],request=0;
  const dayKey=s=>{const d=new Date(s);return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')};
@@ -29,17 +29,17 @@ function initDiscovery(root,status,application=false){
   }
   slots.disabled=!date.value||slots.options.length<2;
  }
- date.onchange=times;
- async function load(){const current=++request;available=[];date.replaceChildren(new Option('Choose a date',''));date.disabled=true;times();try{
+ date.addEventListener('click',()=>{try{date.showPicker?.()}catch{}});
+ function validateDate(){date.setCustomValidity(date.value&&!available.some(s=>dayKey(s)===date.value)?'No consultations are available on this date. Choose another date.':'');times()}
+ date.oninput=validateDate;date.onchange=validateDate;
+ async function load(){const current=++request;available=[];date.value='';date.setCustomValidity('');date.disabled=true;times();try{
   const r=await fetch('/api/discovery?kind='+kind.value);const j=await r.json();if(!r.ok)throw Error(j.error);
   if(current!==request)return;
   available=j.slots;
-  for(const key of [...new Set(available.map(dayKey))]){
-   const sample=available.find(s=>dayKey(s)===key);
-   date.add(new Option(new Date(sample).toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric',year:'numeric'}),key));
-  }
+  const days=[...new Set(available.map(dayKey))].sort();
+  if(days.length){date.min=days[0];date.max=days[days.length-1]}else{date.removeAttribute('min');date.removeAttribute('max')}
   date.disabled=!available.length;
-  status.textContent=available.length?'Dates and times are shown in your local timezone.':'No available times. Please check again later.';
+  status.textContent=available.length?'Choose a date on the calendar, then select an available time. Times are shown in your local timezone.':'No available times. Please check again later.';
  }catch(e){if(current===request)status.textContent=e.message}}
  kind.onchange=load;load();
  root.onsubmit=async e=>{e.preventDefault();const b=root.querySelector('button');b.disabled=true;try{
