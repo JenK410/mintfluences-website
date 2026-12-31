@@ -54,12 +54,11 @@ function refreshActions(){
  for(const g of groupBodies){const n=features.slice(g.start,g.end).filter(x=>ids.includes(x[0])).length;g.count.textContent=n?n+' selected':'Browse';g.section.classList.toggle('has-selection',n>0)}
  const eligible=!scope.custom;
  for(const [id,{wrap,area}] of detailFields){wrap.hidden=!ids.includes(id);area.disabled=wrap.hidden;area.required=!wrap.hidden}
- button.hidden=!scope.custom;button.disabled=!verified||!selected().length;
- direct.hidden=false;
- inquiryDetails.hidden=!scope.custom;for(const field of inquiryDetails.querySelectorAll('textarea,input,select'))field.disabled=!scope.custom;
- sig.box.hidden=!eligible;
- direct.disabled=!eligible||!sig.check.checked||sig.sign.value.trim().length<2||!verified;
- explanation.textContent=eligible?'Review and sign to pay the 50% deposit. You may also request a custom proposal.':'Custom features or a complex scope require an inquiry before payment.';
+ button.hidden=false;button.disabled=!verified||!selected().length;
+ direct.hidden=true;direct.disabled=true;
+ inquiryDetails.hidden=false;for(const field of inquiryDetails.querySelectorAll('textarea,input,select'))field.disabled=false;
+ sig.box.hidden=true;
+ explanation.textContent='Submit your requirements and complete a discovery consultation. Mintfluences will send a personalized quote and agreement before any deposit is requested.';
 }
 let verified=false;
 const inquiryDetails=document.createElement('fieldset');inquiryDetails.innerHTML='<legend>Custom project inquiry</legend><p>Share the details below so Mintfluences can prepare a tailored proposal. No payment is collected now.</p>';
@@ -89,7 +88,8 @@ f.onsubmit=async e=>{e.preventDefault();if(!selected().length){status.textConten
  catch(err){status.textContent=err.message}finally{window.turnstile?.reset();token='';verified=false;refreshActions()}
 };
 const sig=signatureFields();
-const customLabel=document.createElement('label'),customChoice=document.createElement('input');customChoice.type='checkbox';customChoice.name='custom';customLabel.className='check';customLabel.append(customChoice,document.createTextNode(' Request a custom proposal instead'));list.before(customLabel);
+const customChoice={checked:true};
 const direct=document.createElement('button');direct.type='submit';direct.value='direct';direct.textContent='Accept contract and pay 50% deposit';
 const explanation=document.createElement('p');explanation.setAttribute('aria-live','polite');
-button.textContent='Send custom project inquiry';button.before(sig.box,explanation);button.after(direct);f.addEventListener('input',refreshActions);refreshActions();
+button.textContent='Send project inquiry';button.hidden=false;button.before(explanation);f.addEventListener('input',refreshActions);refreshActions();
+
