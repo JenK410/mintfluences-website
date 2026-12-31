@@ -1,7 +1,23 @@
 import {db,base,mail,origin,uuid} from '../_lib/purchases.js';
+import {onRequestPost as developmentWebhook} from './development-webhook.js';
 const hex=b=>[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');
 function equal(a,b){if(a.length!==b.length)return false;let n=0;for(let i=0;i<a.length;i++)n|=a.charCodeAt(i)^b.charCodeAt(i);return n===0}
-export async function onRequestPost({request,env}){
+export async function onRequestPost(context){
+ const {request,env}=context;
+ // Routing hints are untrusted. Each destination independently verifies the
+ // original raw body and Stripe signature before performing any operation.
+ let event;try{event=await request.clone().json()}catch{return new Response('Invalid payload',{status:400})}
+ const object=event?.data?.object, metadata=object?.metadata||{};
+ const development=Boolean(metadata.discovery_id||metadata.development_payment_id||metadata.maintenance_id)||
+  ['customer.subscription.updated','customer.subscription.deleted','invoice.payment_failed','invoice.paid','charge.refunded','charge.dispute.created','charge.dispute.closed'].includes(event?.type);
+ if(development){
+  const signingSecret=env.STRIPE_WEBHOOK_SECRET;
+  if(!signingSecret)return new Response('Unavailable',{status:503});
+  return developmentWebhook({...context,env:{...env,DEVELOPMENT_STRIPE_WEBHOOK_SECRET:signingSecret}});
+ }
+ return purchaseWebhook(context);
+}
+async function purchaseWebhook({request,env}){
  if(!env.STRIPE_WEBHOOK_SECRET||!env.SUPABASE_URL||!env.SUPABASE_SERVICE_KEY)return new Response('Unavailable',{status:503});
  const sig=request.headers.get('Stripe-Signature')||'',parts=sig.split(',').map(x=>x.split('=')),t=parts.find(x=>x[0]==='t')?.[1];
  if(!t||!/^\d+$/.test(t)||Math.abs(Date.now()/1000-Number(t))>300)return new Response('Invalid signature',{status:400});
@@ -48,3 +64,4 @@ export async function onRequestPost({request,env}){
   return new Response(r.ok?'OK':'Database unavailable',{status:r.ok?200:503});
  }catch{return new Response('Invalid event',{status:400})}
 }
+
