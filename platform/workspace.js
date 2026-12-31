@@ -25,9 +25,10 @@
   const r=await fetch('/api/workspace',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify(data)});
   const j=await r.json();if(!r.ok)throw Error(j.error);return j;
  }
+ async function clientApi(data){const r=await fetch('/api/client-operations',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify(data)});const j=await r.json();if(!r.ok)throw Error(j.error);return j}
  function element(tag,text){const e=document.createElement(tag);e.textContent=text;return e}
  async function load(){
-  const data=await api({action:'list'});panel.replaceChildren();panel.append(element('h2','Projects'));
+  await clientApi({action:'claim'});const data=await api({action:'list'});panel.replaceChildren();panel.append(element('h2','Projects'));
   for(const p of data.projects){
    const box=element('article','');box.append(element('h3',p.title),element('p',p.status+' · '+p.summary));
    for(const item of data.items.filter(x=>x.project_id===p.id)){
@@ -40,6 +41,18 @@
    const upload=document.createElement('form');upload.innerHTML='<label>Project file<input name="file" type="file" accept=".pdf,.png,.jpg,.jpeg,.webp,.txt" required></label><button>Upload file</button>';
    upload.onsubmit=async e=>{e.preventDefault();const f=new FormData(upload);f.set('projectId',p.id);try{const r=await fetch('/api/workspace',{method:'POST',headers:{Authorization:'Bearer '+token},body:f});const j=await r.json();if(!r.ok)throw Error(j.error);await load();status.textContent='File uploaded.'}catch(err){status.textContent=err.message}};
    box.append(upload);
+   const requests=element('section','');box.append(requests);
+   clientApi({action:'list',projectId:p.id}).then(({changes,maintenance})=>{
+    requests.append(element('h4','Project requests'));
+    for(const c of changes){requests.append(element('p',c.kind+' · '+c.status+' · '+c.description));
+     if(data.owner){const b=element('button','Review request');b.onclick=async()=>{const choice=prompt('Approved, Declined, or Needs scope review','Needs scope review');if(!choice)return;try{await clientApi({action:'review',projectId:p.id,id:c.id,status:choice,cents:0});await load()}catch(e){status.textContent=e.message}};requests.append(b)}}
+    for(const m of maintenance){requests.append(element('p',m.plan+' · '+m.status+' · $'+(m.monthly_cents/100)+'/month'));
+     if(!data.owner&&m.status==='Awaiting consent'){const f=element('form','');f.innerHTML='<label>Full legal name<input name="name" required></label><label><input type="checkbox" name="accept" required> I agree to monthly recurring billing until cancelled. Contact Mintfluences to cancel before renewal.</label><button>Continue to Stripe</button>';f.onsubmit=async e=>{e.preventDefault();try{const r=await fetch('/api/maintenance-checkout',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({id:m.id,name:f.elements.name.value,accept:f.elements.accept.checked})});const j=await r.json();if(!r.ok)throw Error(j.error);location.assign(j.url)}catch(err){status.textContent=err.message}};requests.append(f)}
+    }
+   }).catch(()=>{});
+   const req=element('form','');req.innerHTML='<label>Request type<select name="kind"><option>Onboarding</option><option>Revision</option><option>Defect</option><option>Change order</option></select></label><label>Details<textarea name="description" required maxlength="5000"></textarea></label><button>Submit request</button>';req.onsubmit=async e=>{e.preventDefault();try{await clientApi({action:'request',projectId:p.id,...Object.fromEntries(new FormData(req))});await load();status.textContent='Request submitted.'}catch(err){status.textContent=err.message}};box.append(req);
+   if(data.owner&&['Complete','Delivered','Maintenance'].includes(p.status)){const care=element('form','');care.innerHTML='<label>Maintenance plan<select name="plan"><option>Basic</option><option>Standard</option><option>Growth</option><option>Premium</option></select></label><button>Prepare maintenance offer</button>';care.onsubmit=async e=>{e.preventDefault();try{await clientApi({action:'maintenance-request',projectId:p.id,plan:care.elements.plan.value});await load();status.textContent='Maintenance offer prepared. Recurring billing requires client consent and Stripe configuration.'}catch(err){status.textContent=err.message}};box.append(care)}
+   if(data.owner&&['Complete','Delivered','Maintenance'].includes(p.status)){const care=element('form','');care.innerHTML='<label>Maintenance plan<select name="plan"><option>Basic</option><option>Standard</option><option>Growth</option><option>Premium</option></select></label><button>Prepare maintenance offer</button>';care.onsubmit=async e=>{e.preventDefault();try{await clientApi({action:'maintenance-request',projectId:p.id,plan:care.elements.plan.value});await load();status.textContent='Maintenance offer prepared.'}catch(err){status.textContent=err.message}};box.append(care)}
    if(data.owner){
     const select=document.createElement('select');select.setAttribute('aria-label','Project status');
     for(const s of ['Planning','In progress','Review','Complete','Maintenance'])select.add(new Option(s,s));

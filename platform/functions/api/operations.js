@@ -31,7 +31,7 @@ export async function onRequestPost({request,env:e}){
   }
   if(!await owner(request,e))return reply({error:'Owner access required.'},401);
   if(action==='list'){
-   const [quotes,bookings,eligibility,payments,delivery,auditLog]=await Promise.all(['development_quotes?order=created_at.desc','discovery_bookings?order=starts_at.desc','development_eligibility','development_payments?order=created_at.desc','delivery_history?order=created_at.desc&limit=100','development_audit?order=created_at.desc&limit=100'].map(get));
+   const [quotes,bookings,eligibility,payments,delivery,auditLog]=await Promise.all(['development_quotes?order=created_at.desc','discovery_bookings?order=starts_at.desc','development_eligibility','development_payments?order=created_at.desc','delivery_history?select=id,recipient,subject,status,error,created_at&order=created_at.desc&limit=100','development_audit?order=created_at.desc&limit=100'].map(get));
    return reply({quotes,bookings,eligibility,payments,delivery,audit: auditLog});
   }
   if(action==='withdraw'&&uuid.test(d.id||'')){const rows=await save('development_quotes?id=eq.'+d.id+'&status=in.(Draft,Sent)',{status:'Withdrawn',withdrawn_at:new Date().toISOString()},'PATCH');if(!rows.length)return reply({error:'Only unsigned quotes may be withdrawn.'},409);await audit(e,'Quote withdrawn',d.id);return reply({success:true})}
@@ -51,15 +51,16 @@ export async function onRequestPost({request,env:e}){
    const count=await get('rpc/launch_count');
    const [strategy]=await get('discovery_bookings?email=eq.'+encodeURIComponent(d.email.toLowerCase())+'&kind=eq.strategy&status=eq.Completed&paid_at=not.is.null&limit=1');
    const used=await get('development_quotes?email=eq.'+encodeURIComponent(d.email.toLowerCase())+'&credit_cents=gt.0&status=in.(Signed,Deposit%20Paid)&limit=1');
-   const computed=quoteTotal({packageId:d.packageId,items:d.items||[],schedule:d.schedule,strategyEligible:!!strategy&&!used.length},{...eligibility,launch:true},Number(count));
-   const row={quote_reference:'MF-Q-'+crypto.randomUUID().slice(0,8).toUpperCase(),agreement_version:'2026-12',email:d.email.toLowerCase(),client_name:d.name.trim().slice(0,120),business:d.business.trim().slice(0,160),package_id:d.packageId,tier:computed.price.tier,base_cents:computed.price.cents,items:d.items||[],scope:d.scope.slice(0,5000),exclusions:String(d.exclusions||'').slice(0,3000),revisions:Math.max(0,Math.min(20,Math.trunc(Number(d.revisions ?? 2)))),completion_date:d.completion||null,expires_at:d.expires,schedule:computed.schedule,credit_cents:computed.credit,total_cents:computed.total,status:action==='send'?'Sent':'Draft'};
+   const computed=quoteTotal({packageId:d.packageId,items:d.items||[],schedule:d.schedule,complexity:d.complexity||0,rush:d.rush||0,capacityConfirmed:d.capacityConfirmed===true,hours:d.hours||0,laborCents:d.laborCents||0,feeBps:d.feeBps||0,marginBps:d.marginBps||0,strategyEligible:!!strategy&&!used.length},{...eligibility,launch:true},Number(count));
+   if(action==='send'&&computed.belowMinimum&&d.overrideMinimum!==true)return reply({error:'Below the configured minimum. Reduce scope or explicitly approve the exception.'},409);
+   const row={quote_reference:'MF-Q-'+crypto.randomUUID().slice(0,8).toUpperCase(),agreement_version:'2026-12',email:d.email.toLowerCase(),client_name:d.name.trim().slice(0,120),business:d.business.trim().slice(0,160),package_id:d.packageId,tier:computed.price.tier,base_cents:computed.price.cents,items:[...(d.items||[]),...(computed.adjusted.complexityCents?[{name:'Complexity adjustment',cents:computed.adjusted.complexityCents,quantity:1}]:[]),...(computed.adjusted.rushCents?[{name:'Delivery adjustment',cents:computed.adjusted.rushCents,quantity:1}]:[])],scope:d.scope.slice(0,5000),exclusions:String(d.exclusions||'').slice(0,3000),revisions:Math.max(0,Math.min(20,Math.trunc(Number(d.revisions ?? 2)))),completion_date:d.completion||null,expires_at:d.expires,schedule:computed.schedule,credit_cents:computed.credit,total_cents:computed.total,status:action==='send'?'Sent':'Draft'};
    let q;
    if(d.id&&uuid.test(d.id)){const [prior]=await get('development_quotes?id=eq.'+d.id);if(!prior||!['Draft','Sent'].includes(prior.status))return reply({error:'Accepted quotes cannot be edited.'},409);await save('development_quote_versions',{quote_id:prior.id,snapshot:prior});row.quote_reference=prior.quote_reference;row.version=prior.version+1;const rows=await save('development_quotes?id=eq.'+d.id+'&status=in.(Draft,Sent)',row,'PATCH');q=rows[0];if(!q)return reply({error:'Accepted quotes cannot be edited.'},409)}
    else [q]=await save('development_quotes',row);
    await audit(e,action==='send'?'Quote sent':'Quote drafted',q.id);
    const url=origin+'/quote/?token='+q.token;
    const sent=action==='send'?await brandedMail(e,q.email,'Your Mintfluences quote','Review your personalized quote: '+url,'quote-'+q.id+'-'+q.version):false;
-   return reply({success:true,id:q.id,url,emailSent:sent});
+   return reply({success:true,id:q.id,url,emailSent:sent,belowMinimum:computed.belowMinimum,minimum:computed.minimum});
   }
   return reply({error:'Unknown action.'},400);
  }catch(err){return reply({error:err.message||'Request failed.'},400)}

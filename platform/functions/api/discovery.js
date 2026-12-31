@@ -1,3 +1,4 @@
+import {recurringWindows} from '../../scheduling-rules.js';
 import {stripeConfig} from '../_lib/stripe-config.js';
 import {db,base,owner,email,uuid,token,reply,origin} from '../_lib/purchases.js';
 import {audit,brandedMail} from '../_lib/operations.js';
@@ -48,7 +49,8 @@ export async function onRequestPost({request,env:e}){
   if(d.action){if(!await owner(request,e))return reply({error:'Owner access required.'},401);
    if(d.action==='archive-qa'&&uuid.test(d.id||'')){const [old]=await get('discovery_bookings?id=eq.'+d.id);if(!old||!old.name.toLowerCase().includes('qa')||old.status!=='Completed'||d.confirm!==true)return reply({error:'Only explicitly confirmed completed QA bookings can be archived.'},403);await save('discovery_bookings?id=eq.'+old.id,{archived_at:new Date().toISOString()},'PATCH');await audit(e,'QA booking archived',old.id);return reply({success:true})}
    if(d.action==='status'&&uuid.test(d.id||'')&&['Completed','Cancelled','No-show'].includes(d.status)){const [old]=await get('discovery_bookings?id=eq.'+d.id);if(!old||old.status!=='Confirmed')return reply({error:'Only confirmed bookings can be updated.'},409);await save('discovery_bookings?id=eq.'+d.id,{status:d.status},'PATCH');await audit(e,'Booking '+d.status,d.id);if(d.status==='Cancelled')await brandedMail(e,old.email,'Consultation cancelled','Your consultation was cancelled.','owner-cancel-'+old.id);return reply({success:true})}
-   if(d.action==='policy'&&Number.isInteger(d.hours)&&d.hours>=0&&d.hours<=168){await save('booking_policy?id=eq.1',{cancellation_hours:d.hours,buffer_minutes:30},'PATCH');return reply({success:true})}
+   if(d.action==='recurring'){const windows=recurringWindows(d.start,d.days,d.weekdays,d.from,d.to,Array.isArray(d.excluded)?d.excluded:[]);if(!windows.length)return reply({error:'No matching days.'},400);await save('consultation_slots',windows);await audit(e,'Recurring availability added','calendar',{count:windows.length});return reply({count:windows.length})}
+   if(d.action==='policy'&&Number.isInteger(d.hours)&&d.hours>=0&&d.hours<=168){await save('booking_policy?id=eq.1',{cancellation_hours:d.hours,buffer_minutes:30,...(Number.isInteger(d.reminder)&&d.reminder>=15&&d.reminder<=10080?{reminder_minutes:d.reminder}:{})},'PATCH');return reply({success:true})}
    if(d.action==='window'&&Number.isFinite(Date.parse(d.start))&&Date.parse(d.end)>Date.parse(d.start)&&Date.parse(d.end)-Date.parse(d.start)<=86400000){await save('consultation_slots',{starts_at:d.start,ends_at:d.end});return reply({success:true})}
    if(d.action==='disable'&&uuid.test(d.id||'')){await save('consultation_slots?id=eq.'+d.id,{enabled:false},'PATCH');return reply({success:true})}
    return reply({error:'Invalid action.'},400)

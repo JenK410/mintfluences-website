@@ -11,6 +11,15 @@ export async function onRequestPost({request,env:e}){
  if(!sig.some(([k,v])=>k==='v1'&&equal(v)))return new Response('Invalid signature',{status:400});
  try{
   const event=JSON.parse(raw);if(Boolean(event.livemode)!==stripe.live)return new Response('Ignored');
+  if(['charge.refunded','charge.dispute.created','charge.dispute.closed'].includes(event.type)){
+   const obj=event.data.object,h=db(e),b=base(e);let intent=obj.payment_intent;
+   if(!intent&&obj.charge&&typeof obj.charge==='string'){const charge=await fetch('https://api.stripe.com/v1/charges/'+encodeURIComponent(obj.charge),{headers:{Authorization:'Bearer '+stripe.key}});if(!charge.ok)throw Error();intent=(await charge.json()).payment_intent}
+   if(typeof intent!=='string')return new Response('Ignored');
+   const rows=await getPayments(b,h,intent);if(!rows.length)return new Response('Ignored');
+   for(const p of rows){const update=event.type==='charge.refunded'?{refund_cents:Number(obj.amount_refunded)||0}:{dispute_status:obj.status||'open'};
+    const r=await fetch(b+'development_payments?id=eq.'+p.id,{method:'PATCH',headers:h,body:JSON.stringify(update)});if(!r.ok)throw Error()}
+   return new Response('OK');
+  }
   if(event.type==='checkout.session.expired'){
    const session=event.data.object,h=db(e),b=base(e);
    if(session.metadata?.discovery_id){await fetch(b+'discovery_bookings?id=eq.'+encodeURIComponent(session.metadata.discovery_id)+'&status=eq.Pending&stripe_session=eq.'+encodeURIComponent(session.id),{method:'PATCH',headers:h,body:JSON.stringify({status:'Expired'})})}
@@ -20,6 +29,11 @@ export async function onRequestPost({request,env:e}){
   if(!['checkout.session.completed','checkout.session.async_payment_succeeded'].includes(event.type))return new Response('Ignored');
   const s=event.data.object;if(s.payment_status!=='paid'||s.currency!=='usd')return new Response('Ignored');
   const h=db(e),b=base(e),get=async p=>{const r=await fetch(b+p,{headers:h});if(!r.ok)throw Error();return r.json()};
+  if(s.metadata?.maintenance_id&&s.mode==='subscription'){
+   const id=s.metadata.maintenance_id,[m]=await get('development_maintenance?id=eq.'+encodeURIComponent(id));
+   if(!m||m.stripe_session!==s.id||Number(m.monthly_cents)!==s.amount_total||!m.consent_at)return new Response('Mismatch',{status:400});
+   const r=await fetch(b+'development_maintenance?id=eq.'+m.id,{method:'PATCH',headers:h,body:JSON.stringify({status:'Active',stripe_subscription:s.subscription})});if(!r.ok)throw Error();return new Response('OK');
+  }
   if(s.metadata?.discovery_id&&s.amount_total===2500){
    const [booking]=await get('discovery_bookings?id=eq.'+encodeURIComponent(s.metadata.discovery_id));
    if(!booking||booking.stripe_session!==s.id||!['Pending','Confirmed'].includes(booking.status))return new Response('Mismatch',{status:400});
@@ -41,3 +55,5 @@ export async function onRequestPost({request,env:e}){
   return new Response('Ignored');
  }catch{return new Response('Processing unavailable',{status:503})}
 }
+
+async function getPayments(b,h,intent){const r=await fetch(b+'development_payments?transaction_ref=eq.'+encodeURIComponent(intent),{headers:h});if(!r.ok)throw Error();return r.json()}
