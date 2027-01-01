@@ -14,7 +14,8 @@
   const projects = [
     ['CR Candles','cr-candles','candles'],
     ['Remnant Cutz','remnant-cutz','remnant'],
-    ['Wallflower Garden','wallflower-garden','wallflower']
+    ['Wallflower Garden','wallflower-garden','wallflower'],
+    ['Ninja Transformation Challenge','ninja-transformation-challenge','ninja']
   ];
   const preview = document.querySelector('[data-preview]');
   if (preview) {

@@ -37,3 +37,8 @@
 .project-preview [hidden],.project-preview[hidden]{display:none!important}
 
 .preview-fallback img.founder-portrait{aspect-ratio:4/3;object-fit:cover;object-position:center 30%}
+.portfolio-card{display:flex;flex-direction:column}
+.portfolio-card .card-content{padding:22px;display:flex;flex-direction:column;flex:1}
+.portfolio-card .actions{margin-top:auto;gap:10px}
+.portfolio-card .actions .btn{font-size:.85rem;padding:10px 14px}
+.portfolio-card .card-image{height:auto}
